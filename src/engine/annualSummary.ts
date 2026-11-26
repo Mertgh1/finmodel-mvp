@@ -34,3 +34,6 @@ export const total = (series: MonthlySeries): number => series.reduce((a, v) => 
 
 export const maxAbs = (series: MonthlySeries): number =>
   series.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+
+/** Σ|v| over all months (e.g. total balance-check error; 0 when balanced). */
+export const sumAbs = (series: MonthlySeries): number => series.reduce((a, v) => a + Math.abs(v), 0);

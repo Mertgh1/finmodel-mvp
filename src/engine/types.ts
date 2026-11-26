@@ -4,8 +4,11 @@ import type { CostSchedule } from "./costSchedule";
 import type { DebtSchedule } from "./debtSchedule";
 import type { RevenueSchedule } from "./revenueSchedule";
 
-/** Average days per month, used to convert DSO/DPO days into monthly balances. */
-export const DAYS_PER_MONTH = 365 / 12;
+/**
+ * Days per month used to convert DSO/DPO into balances (AR = Revenue × DSO / 30).
+ * Must match the literal `/30` in the Excel export formulas so both produce identical numbers.
+ */
+export const DAYS_PER_MONTH = 30;
 
 export interface IncomeStatement {
   revenueByDriver: RevenueSchedule["byDriver"];

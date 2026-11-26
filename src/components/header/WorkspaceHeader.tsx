@@ -1,9 +1,10 @@
 "use client";
 
-import { ChartLine, FileSpreadsheet, RotateCcw, Undo2 } from "lucide-react";
+import { ChartLine, RotateCcw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useModelStore } from "@/store/useModelStore";
 import { ConfigPills } from "./ConfigPills";
+import { ExportButton } from "./ExportButton";
 
 export function WorkspaceHeader() {
   const canUndo = useModelStore((s) => s.history.length > 0);
@@ -31,9 +32,7 @@ export function WorkspaceHeader() {
         <Button variant="outline" size="sm" onClick={resetToDefault} title="Restore the seed model (undoable)">
           <RotateCcw /> Reset
         </Button>
-        <Button size="sm" disabled title="Excel export arrives in Phase 4">
-          <FileSpreadsheet /> Export Excel (.xlsx)
-        </Button>
+        <ExportButton />
       </div>
     </header>
   );
