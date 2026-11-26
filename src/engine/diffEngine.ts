@@ -37,6 +37,10 @@ export interface AuditLogEntry {
   impacts: MetricImpact[];
   /** Statement line-item keys (see engine/views) whose values changed in any month. */
   changedMetrics: string[];
+  /** Plain-English explanation attached later by the AI co-pilot. */
+  note?: string;
+  /** Assumptions the AI co-pilot inferred when it generated this change. */
+  filledGaps?: string[];
 }
 
 /** Deltas smaller than half a cent are float noise, not impacts. */

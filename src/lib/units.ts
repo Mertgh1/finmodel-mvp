@@ -25,9 +25,10 @@ export const UNIT_SUFFIX: Record<InputUnit, string> = {
   months: "mo",
 };
 
-/** Read-only display of a stored value in its unit (used in summaries). */
+/** Read-only display of a stored value in its unit (used in summaries). Large amounts drop decimals. */
 export function formatUnitValue(value: number, unit: InputUnit, currencySymbolText: string): string {
-  const text = formatInputValue(value, unit);
+  const large = unit !== "percent" && Math.abs(value) >= 1_000;
+  const text = large ? integerFormatter.format(value) : formatInputValue(value, unit);
   if (unit === "currency") return text.startsWith("-") ? `-${currencySymbolText}${text.slice(1)}` : `${currencySymbolText}${text}`;
   if (unit === "percent") return `${text}%`;
   if (unit === "days" || unit === "months") return `${text} ${UNIT_SUFFIX[unit]}`;

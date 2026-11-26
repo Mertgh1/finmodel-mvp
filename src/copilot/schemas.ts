@@ -1,0 +1,155 @@
+import { z } from "zod";
+import type { AuditLogEntry } from "@/engine/diffEngine";
+import {
+  CapexItemSchema,
+  CostCategorySchema,
+  CostDriverSchema,
+  CostDriverTypeSchema,
+  DebtItemSchema,
+  RevenueDriverSchema,
+  RevenueDriverTypeSchema,
+} from "@/types/model";
+
+/* ------------------------------------------------------------------------------------------
+ * 1. Compact model summary the client sends with a generate request.
+ * ---------------------------------------------------------------------------------------- */
+
+const NamedItem = z.object({ id: z.string().min(1), name: z.string(), enabled: z.boolean() });
+
+export const StateSummarySchema = z.object({
+  currency: z.string(),
+  startDate: z.string(),
+  corporateTaxRate: z.number(),
+  dsoDays: z.number(),
+  dpoDays: z.number(),
+  revenueDrivers: z.array(NamedItem.extend({ type: RevenueDriverTypeSchema })),
+  costDrivers: z.array(NamedItem.extend({ category: CostCategorySchema, type: CostDriverTypeSchema })),
+  capexItems: z.array(NamedItem),
+  debtItems: z.array(NamedItem),
+});
+export type StateSummary = z.infer<typeof StateSummarySchema>;
+
+/* ------------------------------------------------------------------------------------------
+ * 2. What Claude returns (structured output). Series are piecewise growth curves, never
+ *    raw 36-number arrays: the server expands them deterministically (no math in the LLM).
+ *    No numeric bounds or .int() here: structured outputs don't support them; the domain
+ *    schemas validate integers and ranges after expansion.
+ * ---------------------------------------------------------------------------------------- */
+
+const Segment = z.object({
+  fromMonth: z.number().describe("Whole 0-based model month this segment starts (0 = Month 1)"),
+  value: z.number().describe("Value in the starting month, in the field's unit"),
+  momGrowthPct: z.number().describe("Month-over-month growth in percent (7 = 7%/month, 0 = flat)"),
+});
+const Curve = z.array(Segment).describe("Piecewise curve; months before the first segment are 0. Empty = all zero.");
+const TargetId = z.string().nullable().describe("id of an existing item to replace, or null to add a new one");
+
+export const AiProposalSchema = z.object({
+  revenueDrivers: z.array(z.object({
+    targetId: TargetId,
+    name: z.string(),
+    type: RevenueDriverTypeSchema,
+    pricePerUnit: Curve.describe("unit_price_volume: price per unit; recurring_mrr: revenue per customer per month; else []"),
+    volume: Curve.describe("unit_price_volume: units per month; recurring_mrr: active customers; else []"),
+    monthlyAmount: Curve.describe("monthly_direct: revenue per month; else []"),
+  })),
+  costDrivers: z.array(z.object({
+    targetId: TargetId,
+    name: z.string(),
+    category: CostCategorySchema,
+    type: CostDriverTypeSchema,
+    monthlyInputs: Curve.describe(
+      "fixed_monthly: currency per month; percent_of_revenue: DECIMAL share (0.5 = 50%); per_unit_sold: currency per unit"),
+  })),
+  capexItems: z.array(z.object({
+    targetId: TargetId,
+    name: z.string(),
+    purchaseMonth: z.number().describe("Whole 0-based month of purchase (0-35)"),
+    amount: z.number(),
+    usefulLifeMonths: z.number().describe("Whole number of months"),
+  })),
+  debtItems: z.array(z.object({
+    targetId: TargetId,
+    name: z.string(),
+    principal: z.number(),
+    annualInterestRate: z.number().describe("DECIMAL annual rate (0.08 = 8%)"),
+    startMonth: z.number().describe("Whole 0-based month the loan is drawn (0-35)"),
+    termMonths: z.number().describe("Whole number of months"),
+  })),
+  filledGaps: z.array(z.string()).describe("Every assumption you inferred that the user did not state, one short sentence each"),
+  summary: z.string().describe("1-2 sentence overview of the proposed changes"),
+});
+export type AiProposal = z.infer<typeof AiProposalSchema>;
+
+/* ------------------------------------------------------------------------------------------
+ * 3. What the API returns to the client: domain objects with exact 36-month arrays.
+ * ---------------------------------------------------------------------------------------- */
+
+export const CopilotProposalSchema = z.object({
+  revenueDrivers: z.array(RevenueDriverSchema),
+  costDrivers: z.array(CostDriverSchema),
+  capexItems: z.array(CapexItemSchema),
+  debtItems: z.array(DebtItemSchema),
+  filledGaps: z.array(z.string()),
+  summary: z.string().min(1),
+});
+export type CopilotProposal = z.infer<typeof CopilotProposalSchema>;
+
+/* ------------------------------------------------------------------------------------------
+ * 4. Audit entries sent for narration.
+ * ---------------------------------------------------------------------------------------- */
+
+export const AuditLogEntrySchema = z.object({
+  id: z.string(),
+  timestamp: z.number(),
+  actionLabel: z.string().min(1),
+  impacts: z.array(z.object({
+    metric: z.enum(["totalRevenue", "ebitda", "netIncome", "capex", "endingCash"]),
+    metricLabel: z.string(),
+    year: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    prev: z.number(),
+    next: z.number(),
+    delta: z.number(),
+    formatted: z.string(),
+  })),
+  changedMetrics: z.array(z.string()),
+  note: z.string().optional(),
+  filledGaps: z.array(z.string()).optional(),
+});
+// Compile-time guard: every engine AuditLogEntry is accepted by the schema.
+const _entryFits: AuditLogEntry extends z.input<typeof AuditLogEntrySchema> ? true : never = true;
+void _entryFits;
+
+export const NarrationSchema = z.object({
+  note: z.string().describe("1-2 sentence CFO-style explanation"),
+});
+
+/* ------------------------------------------------------------------------------------------
+ * 5. Request / response envelopes for POST /api/copilot.
+ * ---------------------------------------------------------------------------------------- */
+
+export const CopilotRequestSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("generate_drivers"),
+    prompt: z.string().trim().min(3).max(2_000),
+    model: StateSummarySchema,
+  }),
+  z.object({
+    mode: z.literal("narrate_change"),
+    entry: AuditLogEntrySchema,
+  }),
+]);
+export type CopilotRequest = z.infer<typeof CopilotRequestSchema>;
+
+export type CopilotErrorCode =
+  | "invalid_request"
+  | "missing_api_key"
+  | "rate_limited"
+  | "upstream_error"
+  | "refused"
+  | "invalid_model_output";
+
+export interface CopilotErrorBody {
+  error: string;
+  code: CopilotErrorCode;
+}

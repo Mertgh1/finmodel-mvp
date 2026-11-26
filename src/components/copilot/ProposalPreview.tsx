@@ -1,0 +1,105 @@
+"use client";
+
+import { Check, Lightbulb, Sparkles, X } from "lucide-react";
+import type * as React from "react";
+import { COST_CATEGORY_LABELS, COST_INPUT, COST_TYPE_LABELS, REVENUE_FIELDS, REVENUE_TYPE_LABELS } from "@/components/studio/labels";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { CopilotProposal } from "@/copilot/schemas";
+import { currencySymbol, formatCurrency, formatMonthLabel, formatPercent } from "@/lib/format";
+import { formatUnitValue, type InputUnit } from "@/lib/units";
+import { useModelStore } from "@/store/useModelStore";
+
+/** "from M6 (Jun '27) $40,000 → M36 $264,000" for a proposed 36-month input. */
+function SeriesLine({ label, series, unit }: { label: string; series: number[]; unit: InputUnit }) {
+  const months = useModelStore((s) => s.calculated.months);
+  const symbol = currencySymbol(useModelStore((s) => s.state.config.currency));
+  const start = series.findIndex((v) => v !== 0);
+  if (start === -1) return <p className="text-xs text-muted-foreground">{label}: none</p>;
+  return (
+    <p className="text-xs text-muted-foreground tabular-nums">
+      {label}: from <span className="text-foreground">M{start + 1}</span> ({formatMonthLabel(months[start])}){" "}
+      <span className="text-foreground">{formatUnitValue(series[start], unit, symbol)}</span> → M36{" "}
+      <span className="text-foreground">{formatUnitValue(series[series.length - 1], unit, symbol)}</span>
+    </p>
+  );
+}
+
+function Item({ name, isNew, meta, children }: { name: string; isNew: boolean; meta: string; children?: React.ReactNode }) {
+  return (
+    <div className="rounded-md border bg-card px-2.5 py-2">
+      <div className="flex items-center gap-2">
+        <p className="flex-1 truncate text-sm font-medium">{name}</p>
+        <Badge variant={isNew ? "success" : "outline"}>{isNew ? "New" : "Updates existing"}</Badge>
+      </div>
+      <p className="mb-0.5 text-[11px] text-muted-foreground">{meta}</p>
+      {children}
+    </div>
+  );
+}
+
+interface ProposalPreviewProps {
+  proposal: CopilotProposal;
+  onApply: () => void;
+  onDiscard: () => void;
+}
+
+/** Preview & Confirm: nothing touches the model until the user clicks Apply. */
+export function ProposalPreview({ proposal, onApply, onDiscard }: ProposalPreviewProps) {
+  const state = useModelStore((s) => s.state);
+  const months = useModelStore((s) => s.calculated.months);
+  const cur = state.config.currency;
+  const exists = (list: { id: string }[], id: string) => list.some((i) => i.id === id);
+  const month = (m: number) => `M${m + 1} (${formatMonthLabel(months[m])})`;
+
+  return (
+    <div className="space-y-3 rounded-lg border border-violet-200 bg-violet-50/50 p-3 dark:border-violet-900 dark:bg-violet-950/20">
+      <div className="flex gap-2">
+        <Sparkles className="mt-0.5 size-4 shrink-0 text-violet-500" />
+        <div>
+          <p className="text-sm font-semibold">Proposed changes</p>
+          <p className="text-sm">{proposal.summary}</p>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {proposal.revenueDrivers.map((d) => (
+          <Item key={d.id} name={d.name} isNew={!exists(state.revenueDrivers, d.id)} meta={`Revenue · ${REVENUE_TYPE_LABELS[d.type]}`}>
+            {REVENUE_FIELDS[d.type].map((f) => <SeriesLine key={f.field} label={f.label} series={d[f.field]} unit={f.unit} />)}
+          </Item>
+        ))}
+        {proposal.costDrivers.map((d) => (
+          <Item key={d.id} name={d.name} isNew={!exists(state.costDrivers, d.id)}
+            meta={`Cost · ${COST_CATEGORY_LABELS[d.category]} · ${COST_TYPE_LABELS[d.type]}`}>
+            <SeriesLine label={COST_INPUT[d.type].label} series={d.monthlyInputs} unit={COST_INPUT[d.type].unit} />
+          </Item>
+        ))}
+        {proposal.capexItems.map((c) => (
+          <Item key={c.id} name={c.name} isNew={!exists(state.capexItems, c.id)}
+            meta={`CapEx · ${formatCurrency(c.amount, cur)} in ${month(c.purchaseMonth)} · ${c.usefulLifeMonths}-month life`} />
+        ))}
+        {proposal.debtItems.map((d) => (
+          <Item key={d.id} name={d.name} isNew={!exists(state.debtItems, d.id)}
+            meta={`Debt · ${formatCurrency(d.principal, cur)} at ${formatPercent(d.annualInterestRate)} · drawn ${month(d.startMonth)} · ${d.termMonths}-month term`} />
+        ))}
+      </div>
+
+      {proposal.filledGaps.length > 0 && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 dark:border-amber-900 dark:bg-amber-950/30">
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+            <Lightbulb className="size-3.5" /> Assumptions Filled by AI
+          </p>
+          <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-950 dark:text-amber-100">
+            {proposal.filledGaps.map((g, i) => <li key={i}>{g}</li>)}
+          </ul>
+        </div>
+      )}
+
+      <div className="flex items-center gap-2">
+        <Button size="sm" onClick={onApply}><Check /> Apply to model</Button>
+        <Button size="sm" variant="ghost" onClick={onDiscard}><X /> Discard</Button>
+        <span className="ml-auto text-[11px] text-muted-foreground">Applied as one change · Undo reverts it</span>
+      </div>
+    </div>
+  );
+}

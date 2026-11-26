@@ -37,3 +37,24 @@ export const seriesEndpoints = (series: MonthlySeries) => ({
   first: series[0],
   last: series[series.length - 1],
 });
+
+/** A piece of an input curve: from `fromMonth` on, start at `value` and compound by `momGrowthRate`. */
+export interface SeriesSegment {
+  fromMonth: number;
+  value: number;
+  /** Decimal month-over-month growth (0.07 = 7%). */
+  momGrowthRate: number;
+}
+
+/**
+ * Expand piecewise growth segments into an exact 36-month series. Months before the first
+ * segment are 0; each segment runs until the next one starts. Used to turn compact AI
+ * proposals into model inputs deterministically (the LLM never computes the numbers).
+ */
+export function seriesFromSegments(segments: SeriesSegment[]): MonthlySeries {
+  const sorted = [...segments].sort((a, b) => a.fromMonth - b.fromMonth);
+  return fromFn((m) => {
+    const seg = sorted.findLast((s) => s.fromMonth <= m);
+    return seg ? seg.value * (1 + seg.momGrowthRate) ** (m - seg.fromMonth) : 0;
+  });
+}

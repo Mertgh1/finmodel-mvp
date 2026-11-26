@@ -9,7 +9,9 @@ import {
   type CapexItem, type CostCategory, type CostDriver, type DebtItem,
   type ModelConfig, type ModelState, type RevenueDriver, type RevenueDriverType,
 } from "@/types/model";
+import type { CopilotProposal } from "@/copilot/schemas";
 import { describeConfigUpdate, describeItemUpdate, fieldLabel } from "./actionLabels";
+import { describeProposal, mergeProposal } from "./proposal";
 import { newCapexItem, newCostDriver, newDebtItem, newRevenueDriver } from "./factories";
 
 const HISTORY_LIMIT = 100;
@@ -56,25 +58,33 @@ export interface ModelStore {
   removeDebtItem: (id: string) => void;
   /** Fill a series with start × (1 + momGrowthRate)^n from `fromMonth` (zeros before). */
   applyGrowthCurve: (target: SeriesTarget, start: number, momGrowthRate: number, fromMonth?: number) => void;
+  /** Merge an AI proposal as ONE undoable change; its audit entry carries the AI's filled gaps. */
+  applyCopilotChanges: (proposal: CopilotProposal) => boolean;
+  /** Store the AI's plain-English note on an audit entry (not a model change: no history). */
+  attachAuditNote: (entryId: string, note: string) => void;
   undo: () => void;
   resetToDefault: () => void;
 }
 
 export const useModelStore = create<ModelStore>()((set, get) => {
-  /** Single mutation path: validate → recalc → diff → log → history. */
-  const commit = (label: string, recipe: (s: ModelState) => ModelState) => {
+  /**
+   * Single mutation path: validate → recalc → diff → log → history.
+   * Returns true when the change was applied.
+   */
+  const commit = (label: string, recipe: (s: ModelState) => ModelState, extra: Partial<AuditLogEntry> = {}): boolean => {
     const cur = get();
     const next = recipe(cur.state);
-    if (next === cur.state) return;
+    if (next === cur.state) return false;
     const parsed = ModelStateSchema.safeParse(next);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       set({ lastError: `${label} rejected: ${issue.path.join(".")} ${issue.message}` });
-      return;
+      return false;
     }
     const calculated = calculateModel(next);
-    const entry = computeModelDiff(cur.state, next, cur.calculated, calculated, label);
-    if (!entry) return;
+    const diff = computeModelDiff(cur.state, next, cur.calculated, calculated, label);
+    if (!diff) return false;
+    const entry = { ...diff, ...extra };
     set({
       state: next,
       calculated,
@@ -84,6 +94,7 @@ export const useModelStore = create<ModelStore>()((set, get) => {
       historyLabels: [...cur.historyLabels, label].slice(-HISTORY_LIMIT),
       lastError: null,
     });
+    return true;
   };
 
   const nameOf = (c: Collection, id: string) =>
@@ -144,6 +155,15 @@ export const useModelStore = create<ModelStore>()((set, get) => {
       if (target.kind === "revenue") update("revenueDrivers", target.id, { [target.field]: series }, label);
       else update("costDrivers", target.id, { [target.field]: series }, label);
     },
+
+    applyCopilotChanges: (proposal) => {
+      const label = describeProposal(get().state, proposal);
+      const filledGaps = proposal.filledGaps.length ? proposal.filledGaps : undefined;
+      return commit(label, (s) => mergeProposal(s, proposal), { filledGaps });
+    },
+
+    attachAuditNote: (entryId, note) =>
+      set((cur) => ({ auditLog: cur.auditLog.map((e) => (e.id === entryId ? { ...e, note } : e)) })),
 
     undo: () => {
       const cur = get();
