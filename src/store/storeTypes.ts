@@ -3,7 +3,7 @@ import type { AuditLogEntry } from "@/engine/diffEngine";
 import type { CalculatedModel } from "@/engine/types";
 import type {
   BusinessBrief, CapexItem, CostCategory, CostDriver, DebtItem, ModelConfig, ModelState,
-  RevenueDriver, RevenueDriverType, Rule,
+  RevenueDriver, RevenueDriverType, Rule, ScenarioLevers,
 } from "@/types/model";
 
 export type Patch<T> = Partial<Omit<T, "id">>;
@@ -42,6 +42,8 @@ export interface ModelStore {
   updateRule: (target: RuleTarget, rule: Rule, label?: string) => void;
   /** Type a value into one month (null clears the manual edit and returns to the rule). */
   setCellOverride: (target: RuleTarget, month: number, value: number | null) => void;
+  /** Adjust the worst- or best-case levers. */
+  updateScenario: (id: "worst" | "best", patch: Partial<ScenarioLevers>) => void;
   /** Replace the whole model (e.g. from the guided setup) as one undoable change. */
   loadModel: (state: ModelState, label: string, filledGaps?: string[]) => boolean;
   /** Merge an AI proposal as ONE undoable change; its audit entry carries the AI's filled gaps. */

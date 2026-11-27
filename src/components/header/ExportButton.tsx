@@ -3,21 +3,33 @@
 import { FileSpreadsheet, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { EXPORT_FILENAME as FILENAME } from "@/export/constants";
+import { exportFilename } from "@/export/constants";
 import { downloadBlob } from "@/lib/download";
 import { useModelStore } from "@/store/useModelStore";
+import type { ScenarioId } from "@/types/model";
 
-/** Compiles the live model to a formula-preserving .xlsx and downloads it. */
-export function ExportButton() {
+interface ExportButtonProps {
+  /** Which scenario to export (default: the base case). */
+  scenario?: ScenarioId;
+  label?: string;
+  variant?: "default" | "outline";
+}
+
+/** Compiles the model (or one scenario of it) to a formula-preserving .xlsx and downloads it. */
+export function ExportButton({ scenario = "base", label = "Export Excel (.xlsx)", variant = "default" }: ExportButtonProps) {
+  const months = useModelStore((s) => s.calculated.months.length);
+  const FILENAME = exportFilename(months, scenario);
   const [status, setStatus] = useState<"idle" | "exporting" | "error">("idle");
 
   const onExport = async () => {
     setStatus("exporting");
     try {
       // ExcelJS is ~1 MB: load the compiler only when someone actually exports.
-      const { exportModelToExcel } = await import("@/export/exportToExcel");
-      const { state, calculated } = useModelStore.getState();
-      downloadBlob(await exportModelToExcel(state, calculated), FILENAME);
+      const [{ exportModelToExcel }, { scenarioState }, { calculateModel }] = await Promise.all([
+        import("@/export/exportToExcel"), import("@/engine/scenarios"), import("@/engine/calculateModel"),
+      ]);
+      const state = scenarioState(useModelStore.getState().state, scenario);
+      downloadBlob(await exportModelToExcel(state, calculateModel(state)), FILENAME);
       setStatus("idle");
     } catch (err) {
       console.error("Excel export failed", err);
@@ -32,11 +44,11 @@ export function ExportButton() {
       onClick={onExport}
       disabled={exporting}
       aria-busy={exporting}
-      variant={status === "error" ? "destructive" : "default"}
+      variant={status === "error" ? "destructive" : variant}
       title={status === "error" ? "Export failed — click to retry" : `Download ${FILENAME} (live formulas)`}
     >
       {exporting ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
-      {exporting ? "Exporting…" : status === "error" ? "Export failed — retry" : "Export Excel (.xlsx)"}
+      {exporting ? "Exporting…" : status === "error" ? "Export failed — retry" : label}
     </Button>
   );
 }

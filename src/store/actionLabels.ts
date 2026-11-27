@@ -1,5 +1,5 @@
 import { formatCurrency, formatPercent } from "@/lib/format";
-import type { ModelConfig } from "@/types/model";
+import type { ModelConfig, ScenarioLevers } from "@/types/model";
 
 /** Human-readable audit labels, e.g. "Updated Online Direct Sales volume". */
 
@@ -42,4 +42,23 @@ export function describeConfigUpdate(patch: Partial<ModelConfig>, currency: stri
   if (patch.startDate !== undefined) parts.push(`start date to ${patch.startDate}`);
   if (patch.horizonYears !== undefined) parts.push(`horizon to ${patch.horizonYears} years`);
   return parts.length ? `Set ${parts.join(", ")}` : "Updated model config";
+}
+
+export const LEVER_LABELS: Record<keyof ScenarioLevers, { label: string; unit: "%" | "days" | "months" }> = {
+  revenueLevelPct: { label: "Revenue level", unit: "%" },
+  growthChangePct: { label: "Growth rates (relative)", unit: "%" },
+  variableCostChangePct: { label: "Variable costs", unit: "%" },
+  fixedCostChangePct: { label: "Fixed costs", unit: "%" },
+  launchDelayMonths: { label: "Launch delay for new streams", unit: "months" },
+  dsoChangeDays: { label: "Extra days for customers to pay", unit: "days" },
+  capexChangePct: { label: "CapEx spend", unit: "%" },
+};
+
+export function describeScenarioUpdate(id: "worst" | "best", patch: Partial<ScenarioLevers>): string {
+  const parts = (Object.keys(patch) as (keyof ScenarioLevers)[]).map((k) => {
+    const v = patch[k] ?? 0;
+    const { label, unit } = LEVER_LABELS[k];
+    return `${label.toLowerCase()} ${v > 0 && unit === "%" ? "+" : ""}${v}${unit === "%" ? "%" : ` ${unit}`}`;
+  });
+  return `Updated ${id} case: ${parts.join(", ")}`;
 }

@@ -7,7 +7,7 @@ import {
   ModelStateSchema,
   type CapexItem, type CostDriver, type DebtItem, type ModelState, type RevenueDriver, type Rule,
 } from "@/types/model";
-import { describeConfigUpdate, describeItemUpdate, fieldLabel } from "./actionLabels";
+import { describeConfigUpdate, describeItemUpdate, describeScenarioUpdate, fieldLabel } from "./actionLabels";
 import { newCapexItem, newCostDriver, newDebtItem, newRevenueDriver } from "./factories";
 import { describeProposal, mergeProposal } from "./proposal";
 import type { ModelStore, Patch, RuleTarget } from "./storeTypes";
@@ -132,6 +132,12 @@ export const useModelStore = create<ModelStore>()((set, get) => {
       const label = value === null ? `Cleared manual value for ${name} in M${month + 1}` : `Set ${name} M${month + 1} manually`;
       get().updateRule(target, setOverride(rule, month, value), label);
     },
+
+    updateScenario: (id, patch) =>
+      commit(describeScenarioUpdate(id, patch), (s) => ({
+        ...s,
+        scenarios: { ...s.scenarios, [id]: { ...s.scenarios[id], ...patch } },
+      })),
 
     loadModel: (state, label, filledGaps) =>
       commit(label, () => state, filledGaps?.length ? { filledGaps } : {}),

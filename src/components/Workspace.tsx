@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { AppNav } from "@/components/header/AppNav";
 import { WorkspaceHeader } from "@/components/header/WorkspaceHeader";
 import { BuildPage } from "@/components/pages/BuildPage";
+import { ScenariosPage } from "@/components/scenarios/ScenariosPage";
 import { SetupPage } from "@/components/setup/SetupPage";
 import { startAuditNarrator } from "@/lib/auditNarrator";
 import { useUiStore } from "@/store/useUiStore";
@@ -22,7 +23,8 @@ export function Workspace() {
       {page !== "build" && (
         <div className="min-h-0 flex-1 overflow-y-auto bg-muted/20">
           {page === "setup" && <SetupPage />}
-          {(page === "scenarios" || page === "analysis") && (
+          {page === "scenarios" && <ScenariosPage />}
+          {page === "analysis" && (
             <p className="p-6 text-sm text-muted-foreground">This stage is being built.</p>
           )}
         </div>
