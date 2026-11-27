@@ -2,17 +2,19 @@
 
 import { Plus } from "lucide-react";
 import { NativeSelect } from "@/components/ui/native-select";
-import { defaultCostInputs } from "@/store/factories";
+import { defaultCostRule } from "@/store/factories";
 import { useModelStore } from "@/store/useModelStore";
 import { CostCategorySchema, CostDriverTypeSchema, type CostDriver } from "@/types/model";
 import { AddButton, Field, ItemCard } from "./ItemCard";
 import { COST_CATEGORY_LABELS, COST_INPUT, COST_TYPE_LABELS } from "./labels";
-import { SeriesEditor } from "./SeriesEditor";
+import { LinkedStreamsPicker } from "./LinkedStreamsPicker";
+import { RuleEditor } from "./rule/RuleEditor";
 import { useCurrencySymbol } from "./useCurrencySymbol";
 
 function CostCard({ driver }: { driver: CostDriver }) {
   const update = useModelStore((s) => s.updateCostDriver);
   const remove = useModelStore((s) => s.removeCostDriver);
+  const updateRule = useModelStore((s) => s.updateRule);
   const symbol = useCurrencySymbol();
   const input = COST_INPUT[driver.type];
   return (
@@ -43,7 +45,7 @@ function CostCard({ driver }: { driver: CostDriver }) {
               // Inputs mean different things per type ($ vs % vs $/unit), so start fresh.
               update(
                 driver.id,
-                { type, monthlyInputs: defaultCostInputs(type) },
+                { type, rule: defaultCostRule(type) },
                 `Changed ${driver.name} to ${COST_TYPE_LABELS[type]}`,
               );
             }}
@@ -52,14 +54,20 @@ function CostCard({ driver }: { driver: CostDriver }) {
           </NativeSelect>
         </Field>
       </div>
-      <SeriesEditor
+      {driver.type !== "fixed_monthly" && (
+        <LinkedStreamsPicker
+          selected={driver.linkedStreamIds}
+          unitStreamsOnly={driver.type === "per_unit_sold"}
+          onChange={(linkedStreamIds) => update(driver.id, { linkedStreamIds })}
+        />
+      )}
+      <RuleEditor
         label={input.label}
         unit={input.unit}
         hint={input.hint}
         symbol={symbol}
-        series={driver.monthlyInputs}
-        target={{ kind: "cost", id: driver.id, field: "monthlyInputs" }}
-        onChange={(monthlyInputs) => update(driver.id, { monthlyInputs })}
+        rule={driver.rule}
+        onChange={(rule) => updateRule({ kind: "cost", id: driver.id }, rule)}
       />
     </ItemCard>
   );

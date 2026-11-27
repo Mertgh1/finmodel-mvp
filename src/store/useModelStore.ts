@@ -2,22 +2,21 @@ import { create } from "zustand";
 import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
 import { calculateModel } from "@/engine/calculateModel";
 import { computeModelDiff, type AuditLogEntry } from "@/engine/diffEngine";
-import type { CalculatedModel } from "@/engine/types";
-import { growthCurve } from "@/engine/inputHelpers";
+import { setOverride } from "@/engine/rules";
 import {
   ModelStateSchema,
-  type CapexItem, type CostCategory, type CostDriver, type DebtItem,
-  type ModelConfig, type ModelState, type RevenueDriver, type RevenueDriverType,
+  type CapexItem, type CostDriver, type DebtItem, type ModelState, type RevenueDriver, type Rule,
 } from "@/types/model";
-import type { CopilotProposal } from "@/copilot/schemas";
 import { describeConfigUpdate, describeItemUpdate, fieldLabel } from "./actionLabels";
-import { describeProposal, mergeProposal } from "./proposal";
 import { newCapexItem, newCostDriver, newDebtItem, newRevenueDriver } from "./factories";
+import { describeProposal, mergeProposal } from "./proposal";
+import type { ModelStore, Patch, RuleTarget } from "./storeTypes";
+
+export type { ModelStore, RuleTarget } from "./storeTypes";
 
 const HISTORY_LIMIT = 100;
 const AUDIT_LIMIT = 200;
 
-type Patch<T> = Partial<Omit<T, "id">>;
 interface Items {
   revenueDrivers: RevenueDriver;
   costDrivers: CostDriver;
@@ -27,43 +26,11 @@ interface Items {
 type Collection = keyof Items;
 const itemsOf = <C extends Collection>(s: ModelState, c: C) => s[c] as unknown as Items[C][];
 
-/** A 36-month input series that the growth-ramp helper can fill. */
-export type SeriesTarget =
-  | { kind: "revenue"; id: string; field: "pricePerUnit" | "volume" | "monthlyAmount" }
-  | { kind: "cost"; id: string; field: "monthlyInputs" };
-
-export interface ModelStore {
-  state: ModelState;
-  calculated: CalculatedModel;
-  auditLog: AuditLogEntry[];
-  lastChangedMetrics: string[];
-  /** Previous states, oldest first; undo pops the last one. */
-  history: ModelState[];
-  historyLabels: string[];
-  /** Set when a mutation was rejected by schema validation. */
-  lastError: string | null;
-
-  updateConfig: (patch: Partial<ModelConfig>) => void;
-  addRevenueDriver: (type?: RevenueDriverType) => void;
-  updateRevenueDriver: (id: string, patch: Patch<RevenueDriver>, label?: string) => void;
-  removeRevenueDriver: (id: string) => void;
-  addCostDriver: (category?: CostCategory) => void;
-  updateCostDriver: (id: string, patch: Patch<CostDriver>, label?: string) => void;
-  removeCostDriver: (id: string) => void;
-  addCapexItem: () => void;
-  updateCapexItem: (id: string, patch: Patch<CapexItem>, label?: string) => void;
-  removeCapexItem: (id: string) => void;
-  addDebtItem: () => void;
-  updateDebtItem: (id: string, patch: Patch<DebtItem>, label?: string) => void;
-  removeDebtItem: (id: string) => void;
-  /** Fill a series with start × (1 + momGrowthRate)^n from `fromMonth` (zeros before). */
-  applyGrowthCurve: (target: SeriesTarget, start: number, momGrowthRate: number, fromMonth?: number) => void;
-  /** Merge an AI proposal as ONE undoable change; its audit entry carries the AI's filled gaps. */
-  applyCopilotChanges: (proposal: CopilotProposal) => boolean;
-  /** Store the AI's plain-English note on an audit entry (not a model change: no history). */
-  attachAuditNote: (entryId: string, note: string) => void;
-  undo: () => void;
-  resetToDefault: () => void;
+/** Current rule at a target (undefined if the item is gone). */
+export function ruleAt(state: ModelState, t: RuleTarget): Rule | undefined {
+  return t.kind === "revenue"
+    ? state.revenueDrivers.find((d) => d.id === t.id)?.[t.field]
+    : state.costDrivers.find((d) => d.id === t.id)?.rule;
 }
 
 export const useModelStore = create<ModelStore>()((set, get) => {
@@ -148,13 +115,25 @@ export const useModelStore = create<ModelStore>()((set, get) => {
     updateDebtItem: (id, patch, label) => update("debtItems", id, patch, label),
     removeDebtItem: (id) => remove("debtItems", id),
 
-    applyGrowthCurve: (target, start, momGrowthRate, fromMonth = 0) => {
-      const series = growthCurve(start, momGrowthRate, fromMonth);
-      const c = target.kind === "revenue" ? "revenueDrivers" : "costDrivers";
-      const label = `Applied growth ramp to ${nameOf(c, target.id)} ${fieldLabel(target.field)}`;
-      if (target.kind === "revenue") update("revenueDrivers", target.id, { [target.field]: series }, label);
-      else update("costDrivers", target.id, { [target.field]: series }, label);
+    updateBusiness: (patch) =>
+      commit("Updated business brief", (s) => ({ ...s, business: { ...s.business, ...patch } })),
+
+    updateRule: (target, rule, label) => {
+      const name = nameOf(target.kind === "revenue" ? "revenueDrivers" : "costDrivers", target.id);
+      const text = label ?? (target.kind === "revenue" ? `Updated ${name} ${fieldLabel(target.field)} rule` : `Updated ${name} rule`);
+      if (target.kind === "revenue") update("revenueDrivers", target.id, { [target.field]: rule }, text);
+      else update("costDrivers", target.id, { rule }, text);
     },
+
+    setCellOverride: (target, month, value) => {
+      const rule = ruleAt(get().state, target);
+      if (!rule) return;
+      const name = nameOf(target.kind === "revenue" ? "revenueDrivers" : "costDrivers", target.id);
+      const label = value === null ? `Cleared manual value for ${name} in M${month + 1}` : `Set ${name} M${month + 1} manually`;
+      get().updateRule(target, setOverride(rule, month, value), label);
+    },
+
+    loadModel: (state, label) => commit(label, () => state),
 
     applyCopilotChanges: (proposal) => {
       const label = describeProposal(get().state, proposal);

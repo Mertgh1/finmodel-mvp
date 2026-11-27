@@ -4,6 +4,9 @@ import type * as React from "react";
 import { NumericField } from "@/components/fields/NumericField";
 import { currencySymbol } from "@/lib/format";
 import { useModelStore } from "@/store/useModelStore";
+import { HORIZON_YEARS, ModelConfigSchema } from "@/types/model";
+
+const HorizonSchema = ModelConfigSchema.shape.horizonYears;
 
 const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF", "INR", "TRY"];
 
@@ -24,6 +27,25 @@ export function ConfigPills() {
   const updateConfig = useModelStore((s) => s.updateConfig);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
+      <Pill label="Horizon">
+        <select
+          aria-label="Model horizon"
+          value={config.horizonYears}
+          onChange={(e) => updateConfig({ horizonYears: HorizonSchema.parse(Number(e.target.value)) })}
+          className="h-6 rounded-full bg-muted/60 px-2 text-xs font-medium outline-none"
+        >
+          {HORIZON_YEARS.map((y) => <option key={y} value={y}>{y} years ({y * 12} months)</option>)}
+        </select>
+      </Pill>
+      <Pill label="Starts">
+        <input
+          type="month"
+          aria-label="Model start month"
+          value={config.startDate}
+          onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && updateConfig({ startDate: e.target.value })}
+          className="h-6 w-32 rounded-full bg-muted/60 px-2 text-xs font-medium outline-none"
+        />
+      </Pill>
       <Pill label="Currency">
         <select
           aria-label="Currency"

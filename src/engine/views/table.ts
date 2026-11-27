@@ -1,7 +1,7 @@
 import { formatMonthLabel } from "@/lib/format";
 import type { MonthlySeries } from "@/types/model";
 import { endOfYear, ratioByYear, startOfYear, sumByYear } from "../annualSummary";
-import { MODEL_YEARS, MONTHS_PER_YEAR } from "../inputHelpers";
+import { MONTHS_PER_YEAR, yearsIn } from "../inputHelpers";
 import type { CalculatedModel } from "../types";
 
 export type Period = "annual" | "monthly";
@@ -92,7 +92,7 @@ export function buildColumns(calc: CalculatedModel, period: Period): StatementCo
   if (period === "monthly") {
     return calc.months.map((ym, m) => ({ key: `m${m}`, label: `M${m + 1}`, sublabel: shortMonth(ym) }));
   }
-  return Array.from({ length: MODEL_YEARS }, (_, y) => ({
+  return Array.from({ length: yearsIn(calc.months) }, (_, y) => ({
     key: `y${y}`,
     label: `Year ${y + 1}`,
     sublabel: `${shortMonth(calc.months[y * MONTHS_PER_YEAR])} – ${shortMonth(

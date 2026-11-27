@@ -1,4 +1,4 @@
-import { FIRST_MONTH_COL, LAST_MONTH_COL, SHEETS } from "../cellRegistry";
+import { FIRST_MONTH_COL, lastMonthCol, SHEETS } from "../cellRegistry";
 import { subtitle, type ExportContext } from "../context";
 import { blank, formula, line, rowTotal, section, type CellSpec, type Row, type SheetPlan } from "../layout";
 import { CONFIG_KEYS } from "./assumptionsSheet";
@@ -72,7 +72,7 @@ export function cashFlowSheet(ctx: ExportContext): SheetPlan {
     }),
     line({
       key: K.endingCash, label: "Ending Cash", fmt: "currency", emphasis: "major",
-      basis: (r) => formula(`${LAST_MONTH_COL}${r}`, cf.endingCash[cf.endingCash.length - 1]),
+      basis: (r) => formula(`${lastMonthCol(cf.endingCash.length)}${r}`, cf.endingCash[cf.endingCash.length - 1]),
       month: (m) => formula(`${ref(K.beginningCash, m)}+${ref(K.netChange, m)}`, cf.endingCash[m]),
     }),
   ];

@@ -12,19 +12,21 @@ const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "
 function ImpactGrid({ entry, currency }: { entry: AuditLogEntry; currency: string }) {
   const metrics = AUDIT_METRICS.filter((m) => entry.impacts.some((i) => i.metric === m.metric));
   if (metrics.length === 0) return <p className="text-xs text-muted-foreground">No financial impact.</p>;
+  // One column per model year (3–5), at least up to the last year that moved.
+  const years = Array.from({ length: Math.max(3, ...entry.impacts.map((i) => i.year)) }, (_, i) => i + 1);
   return (
     <table className="text-xs tabular-nums">
       <thead>
         <tr className="text-muted-foreground">
           <th className="pr-4 text-left font-normal" />
-          {[1, 2, 3].map((y) => <th key={y} className="px-2 text-right font-normal">Y{y}</th>)}
+          {years.map((y) => <th key={y} className="px-2 text-right font-normal">Y{y}</th>)}
         </tr>
       </thead>
       <tbody>
         {metrics.map(({ metric, label }) => (
           <tr key={metric}>
             <td className="pr-4 text-muted-foreground">{label}</td>
-            {([1, 2, 3] as const).map((year) => {
+            {years.map((year) => {
               const impact = entry.impacts.find((i) => i.metric === metric && i.year === year);
               return (
                 <td key={year} title={impact?.formatted}

@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import type { CalculatedModel } from "@/engine/types";
-import { MODEL_MONTHS, type ModelState } from "@/types/model";
+import type { ModelState } from "@/types/model";
 import { CellRegistry, GRID, monthCol, SHEET_ORDER, SHEETS, type SheetName } from "./cellRegistry";
 import { XLSX_MIME } from "./constants";
 import { createContext, monthDates } from "./context";
@@ -65,7 +65,8 @@ export function buildWorkbook(state: ModelState, calculated: CalculatedModel, op
   workbook.created = new Date();
   workbook.calcProperties.fullCalcOnLoad = true;
 
-  const dates = monthDates(state.config.startDate, MODEL_MONTHS);
+  const months = calculated.months.length;
+  const dates = monthDates(state.config.startDate, months);
   const dateRow = GRID.dateRow;
   const monthRow = GRID.monthNumberRow;
 
@@ -73,6 +74,7 @@ export function buildWorkbook(state: ModelState, calculated: CalculatedModel, op
     const plan = plans.get(name)!;
     const ws = workbook.addWorksheet(name, { properties: { tabColor: TAB_COLORS[name] ? { argb: TAB_COLORS[name] } : undefined } });
     writeSheet(ws, plan, {
+      months,
       cacheResults: options.cacheResults ?? true,
       currencyLabel: state.config.currency,
       dateHeader: (m) =>

@@ -1,43 +1,42 @@
 import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
-import { seriesFromSegments } from "@/engine/inputHelpers";
-import { aiProposalToDomain, expandCurve } from "../expand";
+import { evaluateRule, ruleContext } from "@/engine/rules";
+import { aiProposalToDomain, curveToRule } from "../expand";
 import { b2bProposal, SUMMARY } from "./fixtures";
 
-describe("seriesFromSegments / expandCurve", () => {
-  it("is zero before the first segment, then compounds; later segments take over", () => {
-    const s = seriesFromSegments([
-      { fromMonth: 5, value: 100, momGrowthRate: 0.1 },
-      { fromMonth: 10, value: 500, momGrowthRate: 0 },
+const ctx = ruleContext("2027-01", 36);
+
+describe("curveToRule", () => {
+  it("turns segments into a start, growth and later phases", () => {
+    const rule = curveToRule([
+      { fromMonth: 5, value: 100, growthPct: 10, basis: "monthly" },
+      { fromMonth: 10, value: 500, growthPct: 0, basis: "monthly" },
+      { fromMonth: 20, value: null, growthPct: 2, basis: "monthly" },
     ]);
+    const s = evaluateRule(rule, ctx);
     expect(s).toHaveLength(36);
     expect(s.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
     expect(s[5]).toBe(100);
     expect(s[6]).toBeCloseTo(110, 9);
-    expect(s[9]).toBeCloseTo(100 * 1.1 ** 4, 9);
-    expect(s.slice(10).every((v) => v === 500)).toBe(true);
+    expect(s[10]).toBe(500); // jump to a new level
+    expect(s[19]).toBe(500);
+    expect(s[20]).toBeCloseTo(510, 9); // continues from the previous level, +2%
   });
 
-  it("handles unsorted and empty curves", () => {
-    expect(expandCurve([])).toEqual(Array(36).fill(0));
-    const s = expandCurve([{ fromMonth: 20, value: 2, momGrowthPct: 0 }, { fromMonth: 0, value: 1, momGrowthPct: 0 }]);
-    expect([s[0], s[19], s[20]]).toEqual([1, 1, 2]);
+  it("is all zero for an empty curve", () => {
+    expect(evaluateRule(curveToRule([]), ctx)).toEqual(Array(36).fill(0));
   });
 });
 
 describe("aiProposalToDomain", () => {
   const p = aiProposalToDomain(b2bProposal(), SUMMARY);
 
-  it("expands every series to exactly 36 months", () => {
-    const series = [
-      ...p.revenueDrivers.flatMap((d) => [d.pricePerUnit, d.volume, d.monthlyAmount]),
-      ...p.costDrivers.map((d) => d.monthlyInputs),
-    ];
-    for (const s of series) expect(s).toHaveLength(36);
-    const wholesale = p.revenueDrivers[0].monthlyAmount;
+  it("produces rules, not monthly arrays", () => {
+    const wholesale = evaluateRule(p.revenueDrivers[0].amount, ctx);
     expect(wholesale[4]).toBe(0);
     expect(wholesale[5]).toBe(40_000);
     expect(wholesale[6]).toBeCloseTo(42_800, 6);
+    expect(p.revenueDrivers[0].price.startValue).toBe(0);
   });
 
   it("keeps existing ids for updates and mints new ids for additions", () => {
@@ -45,6 +44,14 @@ describe("aiProposalToDomain", () => {
     expect(p.costDrivers[0].id).toMatch(/^cost-/);
     expect(p.costDrivers[0].id).not.toBe("cost-store-rent");
     expect(p.revenueDrivers.every((d) => d.enabled)).toBe(true);
+  });
+
+  it("links costs to streams by name, including streams added in the same proposal", () => {
+    const cogs = p.costDrivers.find((c) => c.name === "Wholesale COGS")!;
+    expect(cogs.linkedStreamIds).toEqual([p.revenueDrivers[0].id]);
+    const ai = b2bProposal();
+    ai.costDrivers[2].linkedTo = ["rev-online", "Flagship Store Revenue", "No Such Stream"];
+    expect(aiProposalToDomain(ai, SUMMARY).costDrivers[2].linkedStreamIds).toEqual(["rev-online", "rev-flagship"]);
   });
 
   it("treats an unknown targetId as a new item", () => {
@@ -55,21 +62,21 @@ describe("aiProposalToDomain", () => {
 
   it("fixes percent-vs-decimal slips and discloses them", () => {
     const ai = b2bProposal();
-    ai.costDrivers.push({ targetId: null, name: "Wholesale COGS", category: "cogs", type: "percent_of_revenue",
-      monthlyInputs: [{ fromMonth: 0, value: 55, momGrowthPct: 0 }] });
+    ai.costDrivers[2].monthlyInputs = [{ fromMonth: 0, value: 55, growthPct: 0, basis: "monthly" }];
     ai.debtItems.push({ targetId: null, name: "Loan", principal: 1e5, annualInterestRate: 9, startMonth: 2, termMonths: 24 });
     const out = aiProposalToDomain(ai, SUMMARY);
-    expect(out.costDrivers.at(-1)!.monthlyInputs[0]).toBeCloseTo(0.55, 12);
+    expect(out.costDrivers[2].rule.startValue).toBeCloseTo(0.55, 12);
     expect(out.debtItems[0].annualInterestRate).toBeCloseTo(0.09, 12);
     expect(out.filledGaps).toHaveLength(3);
+    expect(out.followUpQuestions).toEqual(["What payment terms will wholesale customers get?"]);
   });
 
   it("rejects out-of-range values with a ZodError", () => {
     const ai = b2bProposal();
-    ai.capexItems[0].purchaseMonth = 40;
+    ai.capexItems[0].purchaseMonth = 70;
     expect(() => aiProposalToDomain(ai, SUMMARY)).toThrow(ZodError);
     const ai2 = b2bProposal();
-    ai2.revenueDrivers[0].monthlyAmount = [{ fromMonth: 0, value: 1e6, momGrowthPct: 1e12 }]; // (1e10)^35 overflows to Infinity
+    ai2.revenueDrivers[0].monthlyAmount = [{ fromMonth: 0, value: 1e6, growthPct: -150, basis: "monthly" }];
     expect(() => aiProposalToDomain(ai2, SUMMARY)).toThrow(ZodError);
   });
 });

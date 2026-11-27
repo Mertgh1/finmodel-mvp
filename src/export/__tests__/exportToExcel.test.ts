@@ -20,7 +20,8 @@ describe("cellRegistry", () => {
       ["A", "B", "Z", "AA", "AB", "AL", "AZ", "BA", "ZZ", "AAA"]);
     expect(monthCol(0)).toBe("C");
     expect(monthCol(35)).toBe("AL");
-    expect(() => monthCol(36)).toThrow();
+    expect(monthCol(59)).toBe("BJ");
+    expect(() => monthCol(60)).toThrow();
   });
 
   it("quotes sheet names that need it", () => {
@@ -120,7 +121,7 @@ describe("exportModelToExcel: IB styling", () => {
     expect(is.getRow(findRow(is, "Gross Profit")).getCell(3).font.color?.argb).toBe(COLORS.formula);
     expect(is.getRow(findRow(is, "Interest Expense")).getCell(3).font.color?.argb).toBe(COLORS.link);
     const a = sheet("Assumptions");
-    expect(a.getRow(findRow(a, "Price per Unit")).getCell(3).font.color?.argb).toBe(COLORS.input);
+    expect(a.getRow(findRow(a, "Price per Unit ($ / unit)")).getCell(3).font.color?.argb).toBe(COLORS.input);
   });
 
   it("applies number formats, fonts and total borders", () => {

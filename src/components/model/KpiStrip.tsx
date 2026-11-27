@@ -28,12 +28,12 @@ export function KpiStrip() {
 
   return (
     <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-      <Kpi label="3-Year Total Revenue" value={formatCurrencyCompact(k.threeYearRevenue, currency)}
+      <Kpi label={`${k.years}-Year Total Revenue`} value={formatCurrencyCompact(k.threeYearRevenue, currency)}
         title={formatCurrency(k.threeYearRevenue, currency)} />
-      <Kpi label="3-Year EBITDA" value={formatCurrencyCompact(k.threeYearEbitda, currency)}
+      <Kpi label={`${k.years}-Year EBITDA`} value={formatCurrencyCompact(k.threeYearEbitda, currency)}
         title={formatCurrency(k.threeYearEbitda, currency)} negative={k.threeYearEbitda < 0} />
-      <Kpi label="Year 3 Ending Cash" value={formatCurrencyCompact(k.year3EndingCash, currency)}
-        title={formatCurrency(k.year3EndingCash, currency)} negative={k.year3EndingCash < 0}
+      <Kpi label={`Year ${k.years} Ending Cash`} value={formatCurrencyCompact(k.finalEndingCash, currency)}
+        title={formatCurrency(k.finalEndingCash, currency)} negative={k.finalEndingCash < 0}
         subNegative={k.minCash < 0}
         sub={`${k.minCash < 0 ? "Cash goes negative" : "Low point"} ${formatCurrency(k.minCash, currency)} · ${formatMonthLabel(calculated.months[k.minCashMonth])}`} />
       <div className="flex min-w-0 flex-col justify-center gap-1 rounded-lg border bg-card px-3 py-2 shadow-xs">

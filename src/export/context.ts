@@ -11,6 +11,8 @@ export interface ExportContext {
   costs: CostDriver[];
   capex: CapexItem[];
   debt: DebtItem[];
+  /** Horizon in months. */
+  months: number;
 }
 
 export function createContext(state: ModelState, calc: CalculatedModel, reg: CellRegistry): ExportContext {
@@ -22,6 +24,7 @@ export function createContext(state: ModelState, calc: CalculatedModel, reg: Cel
     costs: state.costDrivers.filter((d) => d.enabled),
     capex: state.capexItems.filter((i) => i.enabled),
     debt: state.debtItems.filter((i) => i.enabled),
+    months: calc.months.length,
   };
 }
 
@@ -39,6 +42,6 @@ export function monthDates(startDate: string, months: number): Date[] {
 }
 
 export const subtitle = (state: ModelState, extra = "") =>
-  `36-month model from ${state.config.startDate} · ${state.config.currency}` +
+  `${state.config.horizonYears * 12}-month model from ${state.config.startDate} · ${state.config.currency}` +
   " · Blue = hardcoded input · Black = same-sheet formula · Green = cross-sheet link" +
   (extra ? ` · ${extra}` : "");

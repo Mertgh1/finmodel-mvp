@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { AuditLogEntry } from "@/engine/diffEngine";
 import {
   CapexItemSchema,
+  GrowthBasisSchema,
   CostCategorySchema,
   CostDriverSchema,
   CostDriverTypeSchema,
@@ -17,8 +18,11 @@ import {
 const NamedItem = z.object({ id: z.string().min(1), name: z.string(), enabled: z.boolean() });
 
 export const StateSummarySchema = z.object({
+  businessName: z.string(),
+  businessDescription: z.string(),
   currency: z.string(),
   startDate: z.string(),
+  horizonYears: z.number(),
   corporateTaxRate: z.number(),
   dsoDays: z.number(),
   dpoDays: z.number(),
@@ -30,18 +34,20 @@ export const StateSummarySchema = z.object({
 export type StateSummary = z.infer<typeof StateSummarySchema>;
 
 /* ------------------------------------------------------------------------------------------
- * 2. What Claude returns (structured output). Series are piecewise growth curves, never
- *    raw 36-number arrays: the server expands them deterministically (no math in the LLM).
+ * 2. What Claude returns (structured output). Inputs are growth RULES (piecewise segments),
+ *    never raw monthly arrays: the engine evaluates them deterministically (no math in the LLM).
  *    No numeric bounds or .int() here: structured outputs don't support them; the domain
  *    schemas validate integers and ranges after expansion.
  * ---------------------------------------------------------------------------------------- */
 
 const Segment = z.object({
   fromMonth: z.number().describe("Whole 0-based model month this segment starts (0 = Month 1)"),
-  value: z.number().describe("Value in the starting month, in the field's unit"),
-  momGrowthPct: z.number().describe("Month-over-month growth in percent (7 = 7%/month, 0 = flat)"),
+  value: z.number().nullable().describe("Level in that month, in the field's unit; null = continue from the previous segment"),
+  growthPct: z.number().describe("Growth in percent from this month on (7 = +7%, 0 = flat)"),
+  basis: GrowthBasisSchema.describe(
+    "monthly = compounds every month; annual_smooth = yearly rate spread over months; annual_step = one raise each anniversary (rent, salaries, price lists)"),
 });
-const Curve = z.array(Segment).describe("Piecewise curve; months before the first segment are 0. Empty = all zero.");
+const Curve = z.array(Segment).describe("Growth rule as segments; months before the first segment are 0. Empty = all zero.");
 const TargetId = z.string().nullable().describe("id of an existing item to replace, or null to add a new one");
 
 export const AiProposalSchema = z.object({
@@ -60,6 +66,8 @@ export const AiProposalSchema = z.object({
     type: CostDriverTypeSchema,
     monthlyInputs: Curve.describe(
       "fixed_monthly: currency per month; percent_of_revenue: DECIMAL share (0.5 = 50%); per_unit_sold: currency per unit"),
+    linkedTo: z.array(z.string()).describe(
+      "For percent_of_revenue / per_unit_sold: ids or exact names of the revenue streams this cost follows; [] = all revenue"),
   })),
   capexItems: z.array(z.object({
     targetId: TargetId,
@@ -77,6 +85,7 @@ export const AiProposalSchema = z.object({
     termMonths: z.number().describe("Whole number of months"),
   })),
   filledGaps: z.array(z.string()).describe("Every assumption you inferred that the user did not state, one short sentence each"),
+  followUpQuestions: z.array(z.string()).describe("Up to 5 short questions whose answers would most improve this model"),
   summary: z.string().describe("1-2 sentence overview of the proposed changes"),
 });
 export type AiProposal = z.infer<typeof AiProposalSchema>;
@@ -91,6 +100,7 @@ export const CopilotProposalSchema = z.object({
   capexItems: z.array(CapexItemSchema),
   debtItems: z.array(DebtItemSchema),
   filledGaps: z.array(z.string()),
+  followUpQuestions: z.array(z.string()).default([]),
   summary: z.string().min(1),
 });
 export type CopilotProposal = z.infer<typeof CopilotProposalSchema>;
@@ -106,7 +116,7 @@ export const AuditLogEntrySchema = z.object({
   impacts: z.array(z.object({
     metric: z.enum(["totalRevenue", "ebitda", "netIncome", "capex", "endingCash"]),
     metricLabel: z.string(),
-    year: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    year: z.number().int().min(1).max(5),
     prev: z.number(),
     next: z.number(),
     delta: z.number(),

@@ -1,6 +1,6 @@
 import { formatDelta } from "@/lib/format";
 import type { ModelState } from "@/types/model";
-import { endOfYear, sumByYear, type YearTriple } from "./annualSummary";
+import { endOfYear, sumByYear, type YearValues } from "./annualSummary";
 import type { CalculatedModel } from "./types";
 import { allStatementRows } from "./views";
 
@@ -14,13 +14,13 @@ export const AUDIT_METRICS: { metric: AuditMetric; label: string }[] = [
   { metric: "endingCash", label: "Ending Cash" },
 ];
 
-export type YearSummary = Record<AuditMetric, YearTriple>;
+export type YearSummary = Record<AuditMetric, YearValues>;
 
 export interface MetricImpact {
   metric: AuditMetric;
   metricLabel: string;
-  /** 1, 2 or 3. */
-  year: 1 | 2 | 3;
+  /** Model year, 1-based (1…5). */
+  year: number;
   prev: number;
   next: number;
   delta: number;
@@ -33,7 +33,7 @@ export interface AuditLogEntry {
   /** Epoch milliseconds. */
   timestamp: number;
   actionLabel: string;
-  /** Non-zero Y1/Y2/Y3 deltas, ordered by metric then year. */
+  /** Non-zero per-year deltas, ordered by metric then year. */
   impacts: MetricImpact[];
   /** Statement line-item keys (see engine/views) whose values changed in any month. */
   changedMetrics: string[];
@@ -48,7 +48,7 @@ export const IMPACT_TOLERANCE = 0.005;
 /** Per-month tolerance when deciding whether a line item changed. */
 export const LINE_TOLERANCE = 1e-6;
 
-/** Y1–Y3 totals (flows) and closing balances (cash). */
+/** Per-year totals (flows) and closing balances (cash). */
 export function summarizeYears(calc: CalculatedModel): YearSummary {
   return {
     totalRevenue: sumByYear(calc.incomeStatement.totalRevenue),
@@ -79,16 +79,17 @@ export function changedLineItems(prev: CalculatedModel, next: CalculatedModel): 
 
 export function computeImpacts(prev: YearSummary, next: YearSummary, currency: string): MetricImpact[] {
   return AUDIT_METRICS.flatMap(({ metric, label }) =>
-    ([0, 1, 2] as const).flatMap((y) => {
-      const delta = next[metric][y] - prev[metric][y];
+    next[metric].flatMap((nextValue, y) => {
+      const prevValue = prev[metric][y] ?? 0; // horizon may have grown
+      const delta = nextValue - prevValue;
       if (Math.abs(delta) < IMPACT_TOLERANCE) return [];
-      const year = (y + 1) as 1 | 2 | 3;
+      const year = y + 1;
       return [{
         metric,
         metricLabel: label,
         year,
-        prev: prev[metric][y],
-        next: next[metric][y],
+        prev: prevValue,
+        next: nextValue,
         delta,
         formatted: `Y${year} ${label} ${formatDelta(delta, currency)}`,
       }];

@@ -1,6 +1,8 @@
+import { describeRule } from "@/lib/ruleText";
+import type { Rule } from "@/types/model";
 import { COST_LABELS, REVENUE_FIELD_LABELS } from "../labels";
 import { blank, input, line, section, subheader, text, type Row, type SheetPlan } from "../layout";
-import { subtitle, type ExportContext } from "../context";
+import { byId, subtitle, type ExportContext } from "../context";
 import { SHEETS } from "../cellRegistry";
 import type { NumberFormat } from "../styles";
 
@@ -26,6 +28,17 @@ const COST_FMT: Record<string, NumberFormat> = {
   per_unit_sold: "currency2",
 };
 
+const RULE_FIELD = { pricePerUnit: "price", volume: "volume", monthlyAmount: "amount" } as const;
+const numberText = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/** "From M4: 54,000 · +7%/mo" (percent inputs shown as 42%). */
+const ruleText = (rule: Rule, fmt: NumberFormat) =>
+  describeRule(rule, (v) => (fmt === "percent" ? `${numberText.format(v * 100)}%` : numberText.format(v)));
+
+/**
+ * Inputs: every rule's monthly values (blue), with the rule itself written out in column B
+ * so the reader can see how each row was generated.
+ */
 export function assumptionsSheet(ctx: ExportContext): SheetPlan {
   const { config } = ctx.state;
   const [y, mo] = config.startDate.split("-").map(Number);
@@ -45,15 +58,16 @@ export function assumptionsSheet(ctx: ExportContext): SheetPlan {
 
   if (ctx.revenue.length === 0) rows.push(line({ label: "No enabled revenue drivers", fmt: "text", italic: true }));
   for (const d of ctx.revenue) {
+    const resolved = byId(ctx.calc.inputs.revenueDrivers, d.id);
     rows.push(subheader(d.name, REVENUE_FIELD_LABELS[d.type].typeLabel));
     for (const f of REVENUE_FIELD_LABELS[d.type].fields) {
       rows.push(line({
         key: assumptionKey.revenue(d.id, f.field),
-        label: f.label,
+        label: `${f.label} (${f.unit})`,
         indent: 1,
         fmt: f.fmt,
-        basis: () => text(f.unit),
-        month: (m) => input(d[f.field][m]),
+        basis: () => text(ruleText(d[RULE_FIELD[f.field]], f.fmt)),
+        month: (m) => input(resolved[f.field][m]),
       }));
     }
   }
@@ -61,13 +75,15 @@ export function assumptionsSheet(ctx: ExportContext): SheetPlan {
   rows.push(blank(), section("COST DRIVERS"));
   if (ctx.costs.length === 0) rows.push(line({ label: "No enabled cost drivers", fmt: "text", italic: true }));
   for (const d of ctx.costs) {
+    const resolved = byId(ctx.calc.inputs.costDrivers, d.id);
+    const links = d.type === "fixed_monthly" ? "" : ` of ${linkedNames(ctx, d.linkedStreamIds)}`;
     rows.push(line({
       key: assumptionKey.cost(d.id),
-      label: d.name,
+      label: `${d.name} (${COST_LABELS.category[d.category]} · ${COST_LABELS.type[d.type]}${links})`,
       indent: 1,
       fmt: COST_FMT[d.type],
-      basis: () => text(`${COST_LABELS.category[d.category]} · ${COST_LABELS.type[d.type]}`),
-      month: (m) => input(d.monthlyInputs[m]),
+      basis: () => text(ruleText(d.rule, COST_FMT[d.type])),
+      month: (m) => input(resolved.monthlyInputs[m]),
     }));
   }
 
@@ -102,4 +118,10 @@ export function assumptionsSheet(ctx: ExportContext): SheetPlan {
     headers: ["Value / Basis"],
     rows,
   };
+}
+
+/** "Online Direct Sales + Flagship Store" or "all revenue". */
+export function linkedNames(ctx: ExportContext, ids: string[]): string {
+  const names = ctx.state.revenueDrivers.filter((d) => ids.includes(d.id)).map((d) => d.name);
+  return names.length ? names.join(" + ") : "all revenue";
 }

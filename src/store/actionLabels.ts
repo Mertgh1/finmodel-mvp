@@ -7,11 +7,14 @@ const FIELD_LABELS: Record<string, string> = {
   type: "type",
   category: "category",
   pricePerUnit: "price",
+  price: "price",
+  amount: "amount",
+  rule: "rule",
+  linkedStreamIds: "linked streams",
   volume: "volume",
   monthlyAmount: "monthly amount",
   monthlyInputs: "inputs",
   purchaseMonth: "purchase month",
-  amount: "amount",
   usefulLifeMonths: "useful life",
   principal: "principal",
   annualInterestRate: "interest rate",
@@ -37,5 +40,6 @@ export function describeConfigUpdate(patch: Partial<ModelConfig>, currency: stri
   if (patch.dpoDays !== undefined) parts.push(`DPO to ${patch.dpoDays} days`);
   if (patch.initialCash !== undefined) parts.push(`initial cash to ${formatCurrency(patch.initialCash, currency)}`);
   if (patch.startDate !== undefined) parts.push(`start date to ${patch.startDate}`);
+  if (patch.horizonYears !== undefined) parts.push(`horizon to ${patch.horizonYears} years`);
   return parts.length ? `Set ${parts.join(", ")}` : "Updated model config";
 }

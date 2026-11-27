@@ -49,14 +49,37 @@ describe("useModelStore", () => {
     expect(store().history).toHaveLength(0);
   });
 
-  it("applyGrowthCurve fills 36 months from the start month", () => {
-    store().applyGrowthCurve({ kind: "revenue", id: "rev-online", field: "volume" }, 1000, 0.1, 2);
-    const v = store().state.revenueDrivers[0].volume;
+  it("updateRule changes the rule and the months it produces", () => {
+    const rule = { ...store().state.revenueDrivers[0].volume, startMonth: 2, startValue: 1000, phases: [
+      { fromMonth: 2, growthPct: 10, basis: "monthly" as const, resetValue: null },
+    ] };
+    store().updateRule({ kind: "revenue", id: "rev-online", field: "volume" }, rule);
+    const v = store().calculated.inputs.revenueDrivers[0].volume;
     expect(v.slice(0, 2)).toEqual([0, 0]);
     expect(v[2]).toBe(1000);
     expect(v[3]).toBeCloseTo(1100, 9);
-    expect(v).toHaveLength(36);
-    expect(store().auditLog[0].actionLabel).toBe("Applied growth ramp to Online Direct Sales volume");
+    expect(store().auditLog[0].actionLabel).toBe("Updated Online Direct Sales volume rule");
+  });
+
+  it("setCellOverride types one month by hand and can return it to the rule", () => {
+    const target = { kind: "cost", id: "cost-store-rent" } as const;
+    store().setCellOverride(target, 5, 20_000);
+    const rent = () => store().calculated.inputs.costDrivers.find((c) => c.id === "cost-store-rent")!.monthlyInputs;
+    expect(rent()[5]).toBe(20_000);
+    expect(rent()[6]).toBe(14_000);
+    expect(store().auditLog[0].actionLabel).toBe("Set Store Rent M6 manually");
+    store().setCellOverride(target, 5, null);
+    expect(rent()[5]).toBe(14_000);
+    expect(store().state.costDrivers.find((c) => c.id === "cost-store-rent")!.rule.overrides).toEqual([]);
+  });
+
+  it("changing the horizon resizes every series", () => {
+    store().updateConfig({ horizonYears: 5 });
+    const s = store();
+    expect(s.calculated.months).toHaveLength(60);
+    expect(s.calculated.balanceSheet.cash).toHaveLength(60);
+    expect(s.auditLog[0].actionLabel).toBe("Set horizon to 5 years");
+    expect(maxAbs(s.calculated.balanceSheet.balanceCheck)).toBeLessThan(1e-6);
   });
 
   it("add/remove every item type keeps the balance sheet balanced", () => {

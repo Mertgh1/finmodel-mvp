@@ -1,4 +1,4 @@
-import type { MonthlySeries } from "@/types/model";
+import type { MonthlySeries, ResolvedModel } from "@/types/model";
 import type { CapexSchedule } from "./capexSchedule";
 import type { CostSchedule } from "./costSchedule";
 import type { DebtSchedule } from "./debtSchedule";
@@ -71,7 +71,9 @@ export interface CashFlowStatement {
 }
 
 export interface CalculatedModel {
-  months: string[]; // YYYY-MM label for each month
+  months: string[]; // YYYY-MM label for each month (length = horizon)
+  /** Rule-evaluated monthly inputs the statements were built from. */
+  inputs: ResolvedModel;
   incomeStatement: IncomeStatement;
   balanceSheet: BalanceSheet;
   cashFlow: CashFlowStatement;

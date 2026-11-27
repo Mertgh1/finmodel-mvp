@@ -1,9 +1,9 @@
-import { MODEL_MONTHS } from "@/types/model";
+import { MAX_MONTHS } from "@/types/model";
 
 /**
  * Coordinates for the exported workbook. Every monthly tab uses the same grid:
  *   Column A = line item label, Column B = notes / basis / total,
- *   Columns C…AL = months 1–36 (header row shows MMM-YY dates).
+ *   Columns C onward = months 1…N (C…AL for 3 years, C…BJ for 5), headed with MMM-YY dates.
  * Rows 1–4 are headers (title, subtitle, dates, month #); data starts on row 5.
  */
 
@@ -51,14 +51,15 @@ export function colLetter(index: number): string {
   return letters;
 }
 
-/** Column letter for model month m (0-based): 0 → C, 35 → AL. */
+/** Column letter for model month m (0-based): 0 → C, 35 → AL, 59 → BJ. */
 export function monthCol(m: number): string {
-  if (!Number.isInteger(m) || m < 0 || m >= MODEL_MONTHS) throw new RangeError(`Invalid month: ${m}`);
+  if (!Number.isInteger(m) || m < 0 || m >= MAX_MONTHS) throw new RangeError(`Invalid month: ${m}`);
   return colLetter(GRID.firstMonthCol + m);
 }
 
 export const FIRST_MONTH_COL = monthCol(0);
-export const LAST_MONTH_COL = monthCol(MODEL_MONTHS - 1);
+/** Last month column for a horizon of `months` (36 → AL, 60 → BJ). */
+export const lastMonthCol = (months: number) => monthCol(months - 1);
 export const BASIS_COL = colLetter(GRID.basisCol);
 
 /** Sheet prefix for a cross-sheet reference; quotes names containing characters like "&". */

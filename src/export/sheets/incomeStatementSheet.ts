@@ -61,13 +61,27 @@ export function incomeStatementSheet(ctx: ExportContext): SheetPlan {
     (m) => sumOf(unitDrivers.map((d) => A(assumptionKey.revenue(d.id, "volume"), m)), units[m]),
     units, { fmt: "number", italic: true, indent: 1 }));
 
+  // Variable costs follow their linked streams (or everything when unlinked).
+  const linked = (ids: string[]) => ctx.revenue.filter((d) => ids.includes(d.id));
+  const revenueBase = (ids: string[], m: number) => {
+    if (ids.length === 0) return ref(incomeKey.totalRevenue, m);
+    const refs = linked(ids).map((d) => ref(incomeKey.revenue(d.id), m));
+    return refs.length ? `SUM(${refs.join(",")})` : "0";
+  };
+  const unitBase = (ids: string[], m: number) => {
+    if (ids.length === 0) return ref(incomeKey.unitsSold, m);
+    const refs = linked(ids).filter((d) => d.type === "unit_price_volume")
+      .map((d) => A(assumptionKey.revenue(d.id, "volume"), m));
+    return refs.length ? `SUM(${refs.join(",")})` : "0";
+  };
+
   const costLine = (category: CostCategory) => ctx.costs.filter((c) => c.category === category).map((d) => {
     const values = byId(calc.schedules.costs.byDriver, d.id).cost;
     const input = (m: number) => A(assumptionKey.cost(d.id), m);
     const f = (m: number) =>
       d.type === "fixed_monthly" ? input(m)
-      : d.type === "percent_of_revenue" ? `${input(m)}*${ref(incomeKey.totalRevenue, m)}`
-      : `${input(m)}*${ref(incomeKey.unitsSold, m)}`;
+      : d.type === "percent_of_revenue" ? `${input(m)}*${revenueBase(d.linkedStreamIds, m)}`
+      : `${input(m)}*${unitBase(d.linkedStreamIds, m)}`;
     return flow(incomeKey.cost(d.id), d.name, (m) => formula(f(m), values[m]), values, { indent: 1 });
   });
   const costRefs = (category: CostCategory, m: number) =>

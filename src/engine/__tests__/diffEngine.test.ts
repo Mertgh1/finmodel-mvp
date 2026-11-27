@@ -19,7 +19,7 @@ describe("computeModelDiff", () => {
 
   it("reports exact Y1–Y3 deltas (next − prev) for a revenue change", () => {
     const next = structuredClone(base);
-    next.revenueDrivers[0].volume = next.revenueDrivers[0].volume.map((v) => v * 2);
+    next.revenueDrivers[0].volume.startValue *= 2;
     const entry = diff(next, "Updated Online Direct Sales volume")!;
     const prevY = summarizeYears(baseCalc);
     const nextY = summarizeYears(calculateModel(next));

@@ -1,5 +1,5 @@
 import { total } from "@/engine/annualSummary";
-import { CellRegistry, FIRST_MONTH_COL, GRID, LAST_MONTH_COL, type SheetName } from "./cellRegistry";
+import { CellRegistry, FIRST_MONTH_COL, GRID, lastMonthCol, type SheetName } from "./cellRegistry";
 import type { NumberFormat } from "./styles";
 
 /**
@@ -65,11 +65,11 @@ export const formula = (f: string, result: number | Date): CellSpec => ({ formul
 export const input = (value: number | Date | string): CellSpec => ({ input: value });
 export const text = (value: string): CellSpec => ({ text: value });
 
-/** Column-B total of a monthly row: =SUM(C{r}:AL{r}). */
+/** Column-B total of a monthly row: =SUM(C{r}:<last month>{r}). */
 export const rowTotal =
   (values: number[]) =>
   (row: number): CellSpec =>
-    formula(`SUM(${FIRST_MONTH_COL}${row}:${LAST_MONTH_COL}${row})`, total(values));
+    formula(`SUM(${FIRST_MONTH_COL}${row}:${lastMonthCol(values.length)}${row})`, total(values));
 
 /** =SUM(a,b,…) over explicit references; "0" when there is nothing to add. */
 export const sumOf = (refs: string[], result: number): CellSpec =>

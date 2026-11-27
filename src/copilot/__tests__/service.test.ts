@@ -31,7 +31,7 @@ describe("generateDrivers", () => {
     expect(params.messages[0].content).toContain("Launch wholesale in Month 6");
     expect(params.messages[0].content).toContain("cost-store-rent"); // model summary included
 
-    expect(proposal.revenueDrivers[0].monthlyAmount).toHaveLength(36);
+    expect(proposal.revenueDrivers[0].amount.startValue).toBe(40_000);
     expect(proposal.filledGaps[0]).toMatch(/useful life/);
   });
 

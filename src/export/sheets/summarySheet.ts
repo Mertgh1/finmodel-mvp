@@ -10,15 +10,16 @@ import { cashFlowKey } from "./cashFlowSheet";
 import { incomeKey } from "./incomeStatementSheet";
 
 const S = SHEETS.summary;
-const YEARS = [0, 1, 2] as const;
-/** Columns B, C, D = Year 1–3; E = 3-year total (flows) or ending balance. */
+/** Columns B… = Year 1…N; the column after the last year = total (flows) or ending balance. */
 const yearCol = (y: number) => colLetter(1 + y);
-const TOTAL_COL = colLetter(4);
 const lastMonthOfYear = (y: number) => (y + 1) * MONTHS_PER_YEAR - 1;
 
 export const summaryKey = (name: string) => `sum.${name}`;
 
 export function summarySheet(ctx: ExportContext): SheetPlan {
+  const YEARS = Array.from({ length: ctx.months / MONTHS_PER_YEAR }, (_, y) => y);
+  const LAST = YEARS.length - 1;
+  const TOTAL_COL = colLetter(1 + YEARS.length);
   const { reg, calc } = ctx;
   const is = calc.incomeStatement;
   const cf = calc.cashFlow;
@@ -32,18 +33,18 @@ export function summarySheet(ctx: ExportContext): SheetPlan {
       key: summaryKey(name), label, fmt: "currency", ...extra,
       columns: [
         ...YEARS.map((y) => () => formula(`SUM(${reg.monthRange(source, y * MONTHS_PER_YEAR, lastMonthOfYear(y), S)})`, years[y])),
-        (r: number) => formula(`SUM(${yearCol(0)}${r}:${yearCol(2)}${r})`, total(values)),
+        (r: number) => formula(`SUM(${yearCol(0)}${r}:${yearCol(LAST)}${r})`, total(values)),
       ],
     });
   };
-  /** Balance: Year n = closing month; last column = ending balance of month 36. */
+  /** Balance: Year n = closing month; last column = ending balance of the final month. */
   const balance = (name: string, label: string, source: string, values: MonthlySeries, extra: Partial<Parameters<typeof line>[0]> = {}) => {
     const years = endOfYear(values);
     return line({
       key: summaryKey(name), label, fmt: "currency", ...extra,
       columns: [
         ...YEARS.map((y) => () => formula(reg.month(source, lastMonthOfYear(y), S), years[y])),
-        (r: number) => formula(`${yearCol(2)}${r}`, years[2]),
+        (r: number) => formula(`${yearCol(LAST)}${r}`, years[LAST]),
       ],
     });
   };
@@ -93,17 +94,17 @@ export function summarySheet(ctx: ExportContext): SheetPlan {
       key: summaryKey("balanceCheck"), label: "Balance Check (total col. = Σ|diff|)", fmt: "currency2", italic: true,
       columns: [
         ...YEARS.map((y) => () => formula(reg.month(balanceKey.balanceCheck, lastMonthOfYear(y), S), endOfYear(check)[y])),
-        () => formula(`SUMPRODUCT(ABS(${reg.monthRange(balanceKey.balanceCheck, 0, 35, S)}))`,
+        () => formula(`SUMPRODUCT(ABS(${reg.monthRange(balanceKey.balanceCheck, 0, ctx.months - 1, S)}))`,
           sumAbs(check)),
       ],
     }),
   ];
 
-  const dates = monthDates(ctx.state.config.startDate, 36);
+  const dates = monthDates(ctx.state.config.startDate, ctx.months);
   const headerRef = (m: number) => `${sheetPrefix(SHEETS.income)}${monthCol(m)}$${GRID.dateRow}`;
   const subHeader: CellSpec[] = [
     ...YEARS.map((y) => formula(headerRef(lastMonthOfYear(y)), dates[lastMonthOfYear(y)])),
-    formula(headerRef(35), dates[35]),
+    formula(headerRef(ctx.months - 1), dates[ctx.months - 1]),
   ];
 
   return {
@@ -111,7 +112,7 @@ export function summarySheet(ctx: ExportContext): SheetPlan {
     title: "Executive Summary",
     subtitle: subtitle(ctx.state, "Annual rollups link live to the monthly statements"),
     layout: "annual",
-    headers: ["Year 1", "Year 2", "Year 3", "3-Year Total / Ending"],
+    headers: [...YEARS.map((y) => `Year ${y + 1}`), `${YEARS.length}-Year Total / Ending`],
     subHeader,
     rows,
   };

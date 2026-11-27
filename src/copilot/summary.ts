@@ -5,8 +5,11 @@ import type { StateSummary } from "./schemas";
 export function summarizeState(state: ModelState): StateSummary {
   const { config } = state;
   return {
+    businessName: state.business.name,
+    businessDescription: state.business.description,
     currency: config.currency,
     startDate: config.startDate,
+    horizonYears: config.horizonYears,
     corporateTaxRate: config.corporateTaxRate,
     dsoDays: config.dsoDays,
     dpoDays: config.dpoDays,

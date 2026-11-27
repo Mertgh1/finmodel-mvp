@@ -1,5 +1,4 @@
 import type ExcelJS from "exceljs";
-import { MODEL_MONTHS } from "@/types/model";
 import { GRID } from "./cellRegistry";
 import type { CellSpec, LineRow, SheetPlan } from "./layout";
 import {
@@ -8,6 +7,8 @@ import {
 } from "./styles";
 
 export interface WriteOptions {
+  /** Horizon in months (36, 48 or 60). */
+  months: number;
   /** Store each formula's engine-computed result so viewers that don't recalc show values. */
   cacheResults: boolean;
   /** Row-3 date header and row-4 month-number cells for monthly sheets (C…AL). */
@@ -19,7 +20,7 @@ export interface WriteOptions {
 /** Renders a SheetPlan with IB styling, freeze panes and auto-fit column widths. */
 export function writeSheet(ws: ExcelJS.Worksheet, plan: SheetPlan, opts: WriteOptions): void {
   const monthly = plan.layout === "monthly";
-  const colCount = monthly ? GRID.firstMonthCol + MODEL_MONTHS : 1 + plan.headers.length;
+  const colCount = monthly ? GRID.firstMonthCol + opts.months : 1 + plan.headers.length;
   const widths = new Array<number>(colCount).fill(0);
 
   const put = (row: number, col: number, spec: CellSpec | undefined, fmt: NumberFormat, f: Partial<ExcelJS.Font> = {}, fit = true) => {
@@ -72,7 +73,7 @@ export function writeSheet(ws: ExcelJS.Worksheet, plan: SheetPlan, opts: WriteOp
   if (monthly) {
     ws.getCell(GRID.monthNumberRow, 1).value = "Month #";
     ws.getCell(GRID.dateRow, 2).value = plan.headers[0];
-    for (let m = 0; m < MODEL_MONTHS; m++) {
+    for (let m = 0; m < opts.months; m++) {
       put(GRID.dateRow, GRID.firstMonthCol + m, opts.dateHeader(m), "date", headerFont);
       put(GRID.monthNumberRow, GRID.firstMonthCol + m, opts.monthNumber(m), "integer", subFont);
     }
@@ -103,7 +104,7 @@ export function writeSheet(ws: ExcelJS.Worksheet, plan: SheetPlan, opts: WriteOp
       widths[0] = Math.max(widths[0], row.label.length * 1.1);
       return;
     }
-    writeLine(ws, row, r, monthly, colCount, put, widths);
+    writeLine(ws, row, r, monthly ? opts.months : 0, colCount, put, widths);
   });
 
   // Auto-fit with padding so numbers never render as ###
@@ -121,7 +122,8 @@ export function writeSheet(ws: ExcelJS.Worksheet, plan: SheetPlan, opts: WriteOp
 
 type Put = (row: number, col: number, spec: CellSpec | undefined, fmt: NumberFormat, f?: Partial<ExcelJS.Font>, fit?: boolean) => void;
 
-function writeLine(ws: ExcelJS.Worksheet, row: LineRow, r: number, monthly: boolean, colCount: number, put: Put, widths: number[]) {
+function writeLine(ws: ExcelJS.Worksheet, row: LineRow, r: number, months: number, colCount: number, put: Put, widths: number[]) {
+  const monthly = months > 0;
   const bold = row.emphasis === "major" || row.emphasis === "subtotal";
   const labelCell = ws.getCell(r, 1);
   labelCell.font = font({ bold, italic: row.italic });
@@ -132,7 +134,7 @@ function writeLine(ws: ExcelJS.Worksheet, row: LineRow, r: number, monthly: bool
   if (monthly) {
     put(r, GRID.basisCol, row.basis?.(r), row.fmt, cellFont);
     if (row.note) put(r, GRID.firstMonthCol, { text: row.note }, "text", {}, false);
-    if (row.month) for (let m = 0; m < MODEL_MONTHS; m++) put(r, GRID.firstMonthCol + m, row.month(m), row.fmt, cellFont);
+    if (row.month) for (let m = 0; m < months; m++) put(r, GRID.firstMonthCol + m, row.month(m), row.fmt, cellFont);
   } else {
     row.columns?.forEach((c, i) => put(r, 1 + i, c(r), row.fmt, cellFont));
   }

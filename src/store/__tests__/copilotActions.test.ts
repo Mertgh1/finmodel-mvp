@@ -17,12 +17,12 @@ describe("applyCopilotChanges", () => {
     const s = store();
     expect(s.state.revenueDrivers.map((d) => d.name)).toContain("B2B Wholesale");
     expect(s.state.capexItems.map((c) => c.name)).toContain("Warehouse Shelving");
-    expect(s.state.costDrivers).toHaveLength(DEFAULT_MODEL_STATE.costDrivers.length + 1); // rent replaced, lease added
-    expect(s.state.costDrivers.find((c) => c.id === "cost-store-rent")!.monthlyInputs[12]).toBe(15_000);
+    expect(s.state.costDrivers).toHaveLength(DEFAULT_MODEL_STATE.costDrivers.length + 2); // rent replaced; lease + COGS added
+    expect(s.calculated.inputs.costDrivers.find((c) => c.id === "cost-store-rent")!.monthlyInputs[12]).toBe(15_000);
 
     expect(s.auditLog).toHaveLength(1);
     expect(s.auditLog[0].actionLabel).toBe(
-      "AI Co-Pilot: added B2B Wholesale, Warehouse Lease, Warehouse Shelving; updated Store Rent");
+      "AI Co-Pilot: added B2B Wholesale, Warehouse Lease, Wholesale COGS +1 more; updated Store Rent");
     expect(s.auditLog[0].filledGaps).toEqual(proposal.filledGaps);
     expect(s.auditLog[0].impacts.some((i) => i.metric === "totalRevenue")).toBe(true);
     expect(maxAbs(s.calculated.balanceSheet.balanceCheck)).toBeLessThan(1e-6);

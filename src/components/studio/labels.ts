@@ -8,21 +8,24 @@ export const REVENUE_TYPE_LABELS: Record<RevenueDriverType, string> = {
 };
 
 export interface SeriesFieldSpec {
-  field: "pricePerUnit" | "volume" | "monthlyAmount";
+  /** Rule on the revenue stream. */
+  field: "price" | "volume" | "amount";
+  /** Matching resolved monthly series on the engine side. */
+  series: "pricePerUnit" | "volume" | "monthlyAmount";
   label: string;
   unit: InputUnit;
 }
 
 export const REVENUE_FIELDS: Record<RevenueDriver["type"], SeriesFieldSpec[]> = {
   unit_price_volume: [
-    { field: "pricePerUnit", label: "Price per unit", unit: "currency" },
-    { field: "volume", label: "Units sold / month", unit: "count" },
+    { field: "price", series: "pricePerUnit", label: "Price per unit", unit: "currency" },
+    { field: "volume", series: "volume", label: "Units sold / month", unit: "count" },
   ],
   recurring_mrr: [
-    { field: "pricePerUnit", label: "Revenue per customer / month", unit: "currency" },
-    { field: "volume", label: "Active customers", unit: "count" },
+    { field: "price", series: "pricePerUnit", label: "Revenue per customer / month", unit: "currency" },
+    { field: "volume", series: "volume", label: "Active customers", unit: "count" },
   ],
-  monthly_direct: [{ field: "monthlyAmount", label: "Monthly revenue", unit: "currency" }],
+  monthly_direct: [{ field: "amount", series: "monthlyAmount", label: "Monthly revenue", unit: "currency" }],
 };
 
 export const COST_CATEGORY_LABELS: Record<CostCategory, string> = {
@@ -39,11 +42,11 @@ export const COST_TYPE_LABELS: Record<CostDriverType, string> = {
 };
 
 export const COST_INPUT: Record<CostDriverType, { label: string; unit: InputUnit; hint?: string }> = {
-  fixed_monthly: { label: "Monthly cost", unit: "currency" },
-  percent_of_revenue: { label: "Share of total revenue", unit: "percent" },
+  fixed_monthly: { label: "Monthly cost", unit: "currency", hint: "Use a yearly step raise for rent escalations and salary increases." },
+  percent_of_revenue: { label: "Share of revenue", unit: "percent" },
   per_unit_sold: {
     label: "Cost per unit sold",
     unit: "currency",
-    hint: "Units = volume of enabled Price × Volume revenue drivers.",
+    hint: "Multiplied by the units sold of the streams this cost follows.",
   },
 };

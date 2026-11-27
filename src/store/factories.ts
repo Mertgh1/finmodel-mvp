@@ -1,4 +1,4 @@
-import { flatSeries } from "@/engine/inputHelpers";
+import { flatRule, growthRule, zeroRule } from "@/engine/rules";
 import type {
   CapexItem,
   CostCategory,
@@ -25,9 +25,9 @@ export function newRevenueDriver(type: RevenueDriverType = "unit_price_volume"):
     name: REVENUE_NAMES[type],
     enabled: true,
     type,
-    pricePerUnit: flatSeries(type === "recurring_mrr" ? 20 : 50),
-    volume: flatSeries(type === "recurring_mrr" ? 100 : 200),
-    monthlyAmount: flatSeries(type === "monthly_direct" ? 10_000 : 0),
+    price: type === "monthly_direct" ? zeroRule() : flatRule(type === "recurring_mrr" ? 20 : 50),
+    volume: type === "monthly_direct" ? zeroRule() : growthRule(type === "recurring_mrr" ? 100 : 200, 3),
+    amount: type === "monthly_direct" ? growthRule(10_000, 3) : zeroRule(),
   };
 }
 
@@ -46,7 +46,8 @@ export function newCostDriver(category: CostCategory = "opex_ga"): CostDriver {
     enabled: true,
     category,
     type: isCogs ? "percent_of_revenue" : "fixed_monthly",
-    monthlyInputs: flatSeries(isCogs ? 0.1 : 5_000),
+    rule: flatRule(isCogs ? 0.1 : 5_000),
+    linkedStreamIds: [],
   };
 }
 
@@ -70,6 +71,6 @@ export const newDebtItem = (): DebtItem => ({
 });
 
 /** Sensible starting inputs when a cost driver switches type (units differ per type). */
-export function defaultCostInputs(type: CostDriver["type"]) {
-  return flatSeries(type === "percent_of_revenue" ? 0.1 : type === "per_unit_sold" ? 5 : 5_000);
+export function defaultCostRule(type: CostDriver["type"]) {
+  return flatRule(type === "percent_of_revenue" ? 0.1 : type === "per_unit_sold" ? 5 : 5_000);
 }

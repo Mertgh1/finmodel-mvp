@@ -28,27 +28,27 @@ export interface DebtSchedule {
  * - Interest = BEGINNING balance × annualRate / 12. Using the opening balance (not the
  *   average or ending balance) keeps the model free of circular references.
  */
-export function debtLine(item: DebtItem): DebtLine {
+export function debtLine(item: DebtItem, months: number): DebtLine {
   const base = { id: item.id, name: item.name, enabled: item.enabled };
   if (!item.enabled) {
     return {
       ...base,
-      beginningBalance: zeros(),
-      drawdowns: zeros(),
-      repayments: zeros(),
-      endingBalance: zeros(),
-      interest: zeros(),
+      beginningBalance: zeros(months),
+      drawdowns: zeros(months),
+      repayments: zeros(months),
+      endingBalance: zeros(months),
+      interest: zeros(months),
     };
   }
 
   const installment = item.principal / item.termMonths;
   const firstRepay = item.startMonth + 1;
   const lastRepay = item.startMonth + item.termMonths;
-  const drawdowns = fromFn((m) => (m === item.startMonth ? item.principal : 0));
-  const repayments = fromFn((m) => (m >= firstRepay && m <= lastRepay ? installment : 0));
+  const drawdowns = fromFn(months, (m) => (m === item.startMonth ? item.principal : 0));
+  const repayments = fromFn(months, (m) => (m >= firstRepay && m <= lastRepay ? installment : 0));
 
-  const beginningBalance = zeros();
-  const endingBalance = zeros();
+  const beginningBalance = zeros(months);
+  const endingBalance = zeros(months);
   for (let m = 0; m < endingBalance.length; m++) {
     beginningBalance[m] = m === 0 ? 0 : endingBalance[m - 1];
     endingBalance[m] = beginningBalance[m] + drawdowns[m] - repayments[m];
@@ -59,10 +59,10 @@ export function debtLine(item: DebtItem): DebtLine {
   return { ...base, beginningBalance, drawdowns, repayments, endingBalance, interest };
 }
 
-export function buildDebtSchedule(items: DebtItem[]): DebtSchedule {
-  const byItem = items.map(debtLine);
+export function buildDebtSchedule(items: DebtItem[], months: number): DebtSchedule {
+  const byItem = items.map((i) => debtLine(i, months));
   const total = (key: keyof Omit<DebtLine, "id" | "name" | "enabled">) =>
-    sumAll(byItem.map((l) => l[key]));
+    sumAll(byItem.map((l) => l[key]), months);
   return {
     byItem,
     beginningBalance: total("beginningBalance"),

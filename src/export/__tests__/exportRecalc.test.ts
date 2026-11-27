@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
 import { calculateModel } from "@/engine/calculateModel";
 import type { ModelState } from "@/types/model";
+import { flatRule, setOverride } from "@/engine/rules";
 import { buildWorkbook } from "../exportToExcel";
 import { formulaOf, resultOf } from "./helpers";
 
@@ -31,7 +32,9 @@ function stressScenario(): ModelState {
   s.config = { ...s.config, dsoDays: 45, dpoDays: 20, corporateTaxRate: 0.3 };
   s.capexItems.push({ id: "late", name: "Late Capex", enabled: true, purchaseMonth: 30, amount: 90_000, usefulLifeMonths: 12 });
   s.debtItems.push({ id: "bridge", name: "Bridge Loan", enabled: true, principal: 150_000, annualInterestRate: 0.12, startMonth: 10, termMonths: 6 });
-  s.costDrivers[2] = { ...s.costDrivers[2], type: "percent_of_revenue", monthlyInputs: Array(36).fill(0.08) };
+  // Marketing becomes 8% of the flagship store only; rent gets a manual month.
+  s.costDrivers[2] = { ...s.costDrivers[2], type: "percent_of_revenue", rule: flatRule(0.08), linkedStreamIds: ["rev-flagship"] };
+  s.costDrivers[3].rule = setOverride(s.costDrivers[3].rule, 7, 30_000);
   return s;
 }
 
@@ -41,6 +44,7 @@ describe.skipIf(!hasSoffice)("Excel formulas recalculate to engine values (Libre
   it.each([
     ["default seed", DEFAULT_MODEL_STATE],
     ["stress scenario", stressScenario()],
+    ["5-year stress scenario", { ...stressScenario(), config: { ...stressScenario().config, horizonYears: 5 as const } }],
   ])("%s", async (_name, state) => {
     const calc = calculateModel(state);
     const expected = buildWorkbook(state, calc, { cacheResults: true });

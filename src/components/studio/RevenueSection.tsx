@@ -9,12 +9,13 @@ import { useModelStore } from "@/store/useModelStore";
 import { RevenueDriverTypeSchema, type RevenueDriver } from "@/types/model";
 import { Field, ItemCard } from "./ItemCard";
 import { REVENUE_FIELDS, REVENUE_TYPE_LABELS } from "./labels";
-import { SeriesEditor } from "./SeriesEditor";
+import { RuleEditor } from "./rule/RuleEditor";
 import { useCurrencySymbol } from "./useCurrencySymbol";
 
 function RevenueCard({ driver }: { driver: RevenueDriver }) {
   const update = useModelStore((s) => s.updateRevenueDriver);
   const remove = useModelStore((s) => s.removeRevenueDriver);
+  const updateRule = useModelStore((s) => s.updateRule);
   const symbol = useCurrencySymbol();
   return (
     <ItemCard
@@ -38,14 +39,13 @@ function RevenueCard({ driver }: { driver: RevenueDriver }) {
         </NativeSelect>
       </Field>
       {REVENUE_FIELDS[driver.type].map((spec) => (
-        <SeriesEditor
+        <RuleEditor
           key={spec.field}
           label={spec.label}
           unit={spec.unit}
           symbol={symbol}
-          series={driver[spec.field]}
-          target={{ kind: "revenue", id: driver.id, field: spec.field }}
-          onChange={(series) => update(driver.id, { [spec.field]: series })}
+          rule={driver[spec.field]}
+          onChange={(rule) => updateRule({ kind: "revenue", id: driver.id, field: spec.field }, rule)}
         />
       ))}
     </ItemCard>

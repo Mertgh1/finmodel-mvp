@@ -7,20 +7,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { CopilotProposal } from "@/copilot/schemas";
 import { currencySymbol, formatCurrency, formatMonthLabel, formatPercent } from "@/lib/format";
+import { describeRule } from "@/lib/ruleText";
+import type { Rule } from "@/types/model";
 import { formatUnitValue, type InputUnit } from "@/lib/units";
 import { useModelStore } from "@/store/useModelStore";
 
-/** "from M6 (Jun '27) $40,000 → M36 $264,000" for a proposed 36-month input. */
-function SeriesLine({ label, series, unit }: { label: string; series: number[]; unit: InputUnit }) {
-  const months = useModelStore((s) => s.calculated.months);
+/** "Monthly revenue: From M6: $40,000 · +7%/mo": the proposed rule in plain English. */
+function RuleLine({ label, rule, unit }: { label: string; rule: Rule; unit: InputUnit }) {
   const symbol = currencySymbol(useModelStore((s) => s.state.config.currency));
-  const start = series.findIndex((v) => v !== 0);
-  if (start === -1) return <p className="text-xs text-muted-foreground">{label}: none</p>;
   return (
-    <p className="text-xs text-muted-foreground tabular-nums">
-      {label}: from <span className="text-foreground">M{start + 1}</span> ({formatMonthLabel(months[start])}){" "}
-      <span className="text-foreground">{formatUnitValue(series[start], unit, symbol)}</span> → M36{" "}
-      <span className="text-foreground">{formatUnitValue(series[series.length - 1], unit, symbol)}</span>
+    <p className="text-xs text-muted-foreground">
+      {label}: <span className="text-foreground">{describeRule(rule, (v) => formatUnitValue(v, unit, symbol))}</span>
     </p>
   );
 }
@@ -50,6 +47,9 @@ export function ProposalPreview({ proposal, onApply, onDiscard }: ProposalPrevie
   const months = useModelStore((s) => s.calculated.months);
   const cur = state.config.currency;
   const exists = (list: { id: string }[], id: string) => list.some((i) => i.id === id);
+  const streamNames = [...state.revenueDrivers, ...proposal.revenueDrivers];
+  const followsText = (ids: string[]) =>
+    ids.length === 0 ? "" : ` · follows ${ids.map((id) => streamNames.find((x) => x.id === id)?.name ?? id).join(" + ")}`;
   const month = (m: number) => `M${m + 1} (${formatMonthLabel(months[m])})`;
 
   return (
@@ -65,13 +65,13 @@ export function ProposalPreview({ proposal, onApply, onDiscard }: ProposalPrevie
       <div className="space-y-2">
         {proposal.revenueDrivers.map((d) => (
           <Item key={d.id} name={d.name} isNew={!exists(state.revenueDrivers, d.id)} meta={`Revenue · ${REVENUE_TYPE_LABELS[d.type]}`}>
-            {REVENUE_FIELDS[d.type].map((f) => <SeriesLine key={f.field} label={f.label} series={d[f.field]} unit={f.unit} />)}
+            {REVENUE_FIELDS[d.type].map((f) => <RuleLine key={f.field} label={f.label} rule={d[f.field]} unit={f.unit} />)}
           </Item>
         ))}
         {proposal.costDrivers.map((d) => (
           <Item key={d.id} name={d.name} isNew={!exists(state.costDrivers, d.id)}
-            meta={`Cost · ${COST_CATEGORY_LABELS[d.category]} · ${COST_TYPE_LABELS[d.type]}`}>
-            <SeriesLine label={COST_INPUT[d.type].label} series={d.monthlyInputs} unit={COST_INPUT[d.type].unit} />
+            meta={`Cost · ${COST_CATEGORY_LABELS[d.category]} · ${COST_TYPE_LABELS[d.type]}${followsText(d.linkedStreamIds)}`}>
+            <RuleLine label={COST_INPUT[d.type].label} rule={d.rule} unit={COST_INPUT[d.type].unit} />
           </Item>
         ))}
         {proposal.capexItems.map((c) => (

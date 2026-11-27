@@ -1,30 +1,28 @@
-import { MODEL_MONTHS, type MonthlySeries } from "@/types/model";
+import type { MonthlySeries } from "@/types/model";
 
-/** Pure helpers for element-wise math on 36-month series. */
+/** Pure helpers for element-wise math on monthly series of any length (36, 48 or 60). */
 
-export const zeros = (): MonthlySeries => Array<number>(MODEL_MONTHS).fill(0);
+export const zeros = (months: number): MonthlySeries => Array<number>(months).fill(0);
 
-export const fromFn = (fn: (month: number) => number): MonthlySeries =>
-  Array.from({ length: MODEL_MONTHS }, (_, m) => fn(m));
+export const fromFn = (months: number, fn: (month: number) => number): MonthlySeries =>
+  Array.from({ length: months }, (_, m) => fn(m));
 
+/** Element-wise sum; all inputs must share a length (the first decides it). */
 export const add = (...series: MonthlySeries[]): MonthlySeries =>
-  fromFn((m) => series.reduce((acc, s) => acc + s[m], 0));
+  series[0].map((_, m) => series.reduce((acc, s) => acc + s[m], 0));
 
-export const sub = (a: MonthlySeries, b: MonthlySeries): MonthlySeries =>
-  fromFn((m) => a[m] - b[m]);
+export const sub = (a: MonthlySeries, b: MonthlySeries): MonthlySeries => a.map((v, m) => v - b[m]);
 
-export const mul = (a: MonthlySeries, b: MonthlySeries): MonthlySeries =>
-  fromFn((m) => a[m] * b[m]);
+export const mul = (a: MonthlySeries, b: MonthlySeries): MonthlySeries => a.map((v, m) => v * b[m]);
 
-export const scale = (a: MonthlySeries, factor: number): MonthlySeries =>
-  fromFn((m) => a[m] * factor);
+export const scale = (a: MonthlySeries, factor: number): MonthlySeries => a.map((v) => v * factor);
 
 /** Sign flip that never yields -0 (0 - 0 === +0, whereas 0 * -1 === -0). */
-export const negate = (a: MonthlySeries): MonthlySeries => fromFn((m) => 0 - a[m]);
+export const negate = (a: MonthlySeries): MonthlySeries => a.map((v) => 0 - v);
 
-/** Sum of an array of series; zeros when empty. */
-export const sumAll = (series: MonthlySeries[]): MonthlySeries =>
-  series.length === 0 ? zeros() : add(...series);
+/** Sum of a list of series; zeros of `months` length when the list is empty. */
+export const sumAll = (series: MonthlySeries[], months: number): MonthlySeries =>
+  series.length === 0 ? zeros(months) : add(...series);
 
 /** Running total: out[m] = opening + a[0] + … + a[m]. */
 export const cumulative = (a: MonthlySeries, opening = 0): MonthlySeries => {
@@ -38,4 +36,4 @@ export const change = (a: MonthlySeries, opening = 0): MonthlySeries =>
 
 /** Safe ratio: 0 where the denominator is 0. */
 export const ratio = (num: MonthlySeries, den: MonthlySeries): MonthlySeries =>
-  fromFn((m) => (den[m] === 0 ? 0 : num[m] / den[m]));
+  num.map((v, m) => (den[m] === 0 ? 0 : v / den[m]));

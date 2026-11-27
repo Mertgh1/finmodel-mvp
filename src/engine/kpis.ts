@@ -7,7 +7,9 @@ export const BALANCE_TOLERANCE = 1e-4;
 export interface ModelKpis {
   threeYearRevenue: number;
   threeYearEbitda: number;
-  year3EndingCash: number;
+  /** Cash at the end of the horizon (Year 3, 4 or 5). */
+  finalEndingCash: number;
+  years: number;
   minCash: number;
   minCashMonth: number;
   maxBalanceDiff: number;
@@ -21,7 +23,8 @@ export function computeKpis(calc: CalculatedModel): ModelKpis {
   return {
     threeYearRevenue: total(calc.incomeStatement.totalRevenue),
     threeYearEbitda: total(calc.incomeStatement.ebitda),
-    year3EndingCash: endOfYear(cash)[2],
+    finalEndingCash: endOfYear(cash).at(-1) ?? 0,
+    years: endOfYear(cash).length,
     minCash,
     minCashMonth: cash.indexOf(minCash),
     maxBalanceDiff,

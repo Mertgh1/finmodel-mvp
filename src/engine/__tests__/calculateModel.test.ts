@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
-import { MODEL_MONTHS, type CapexItem, type ModelState } from "@/types/model";
+import type { CapexItem, ModelState } from "@/types/model";
+
+const MODEL_MONTHS = 36; // the seed model is a 3-year horizon
 import { calculateModel } from "../calculateModel";
 import { DAYS_PER_MONTH } from "../types";
 

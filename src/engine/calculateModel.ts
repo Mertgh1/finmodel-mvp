@@ -1,7 +1,8 @@
-import { MODEL_MONTHS, type ModelConfig, type ModelState } from "@/types/model";
+import type { ModelConfig, ModelState } from "@/types/model";
 import { buildCapexSchedule } from "./capexSchedule";
 import { buildCostSchedule } from "./costSchedule";
 import { buildDebtSchedule } from "./debtSchedule";
+import { resolveModel } from "./resolve";
 import { buildRevenueSchedule } from "./revenueSchedule";
 import { add, change, cumulative, fromFn, negate, ratio, scale, sub } from "./series";
 import {
@@ -13,9 +14,9 @@ import {
 } from "./types";
 
 /** YYYY-MM label for each model month, starting at config.startDate. */
-export function monthLabels(startDate: string): string[] {
+export function monthLabels(startDate: string, months: number): string[] {
   const [year, month] = startDate.split("-").map(Number);
-  return Array.from({ length: MODEL_MONTHS }, (_, m) => {
+  return Array.from({ length: months }, (_, m) => {
     const total = year * 12 + (month - 1) + m;
     return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
   });
@@ -23,17 +24,20 @@ export function monthLabels(startDate: string): string[] {
 
 /**
  * Deterministic 3-statement model. Pure: same ModelState in → same CalculatedModel out.
+ * Rules are first evaluated into monthly series (resolveModel), then the statements are
+ * built over the chosen horizon (36, 48 or 60 months).
  *
  * Opening position (before month 0): Cash = Paid-In Capital = initialCash; all else 0.
  * Cash on the balance sheet is taken from the cash flow statement (never plugged), so
  * balanceCheck is a genuine test of the accounting.
  */
 export function calculateModel(state: ModelState): CalculatedModel {
-  const { config } = state;
-  const revenue = buildRevenueSchedule(state.revenueDrivers);
-  const costs = buildCostSchedule(state.costDrivers, revenue.total, revenue.unitsSold);
-  const capex = buildCapexSchedule(state.capexItems);
-  const debt = buildDebtSchedule(state.debtItems);
+  const inputs = resolveModel(state);
+  const { config, months } = inputs;
+  const revenue = buildRevenueSchedule(inputs.revenueDrivers, months);
+  const costs = buildCostSchedule(inputs.costDrivers, revenue, months);
+  const capex = buildCapexSchedule(inputs.capexItems, months);
+  const debt = buildDebtSchedule(inputs.debtItems, months);
 
   const incomeStatement = buildIncomeStatement(config, revenue, costs, capex, debt);
   const accountsReceivable = scale(revenue.total, config.dsoDays / DAYS_PER_MONTH);
@@ -43,7 +47,8 @@ export function calculateModel(state: ModelState): CalculatedModel {
   const balanceSheet = buildBalanceSheet(config, incomeStatement, cashFlow, accountsReceivable, accountsPayable, capex, debt);
 
   return {
-    months: monthLabels(config.startDate),
+    months: monthLabels(config.startDate, months),
+    inputs,
     incomeStatement,
     balanceSheet,
     cashFlow,
@@ -64,7 +69,7 @@ function buildIncomeStatement(
   const ebitda = sub(grossProfit, costs.totalOpex);
   const ebit = sub(ebitda, capex.depreciation);
   const ebt = sub(ebit, debt.interest);
-  const taxes = fromFn((m) => (ebt[m] > 0 ? ebt[m] * config.corporateTaxRate : 0));
+  const taxes = fromFn(ebt.length, (m) => (ebt[m] > 0 ? ebt[m] * config.corporateTaxRate : 0));
   return {
     revenueByDriver: revenue.byDriver,
     totalRevenue: revenue.total,
@@ -137,7 +142,7 @@ function buildBalanceSheet(
   const cash = cf.endingCash;
   const totalAssets = add(cash, accountsReceivable, capex.netPPE);
   const totalLiabilities = add(accountsPayable, debt.endingBalance);
-  const paidInCapital = fromFn(() => config.initialCash);
+  const paidInCapital = fromFn(cash.length, () => config.initialCash);
   const retainedEarnings = cumulative(is.netIncome);
   const totalEquity = add(paidInCapital, retainedEarnings);
   const totalLiabilitiesAndEquity = add(totalLiabilities, totalEquity);
