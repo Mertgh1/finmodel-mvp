@@ -151,6 +151,9 @@ export const useModelStore = create<ModelStore>()((set, get) => {
     attachAuditNote: (entryId, note) =>
       set((cur) => ({ auditLog: cur.auditLog.map((e) => (e.id === entryId ? { ...e, note } : e)) })),
 
+    restoreModel: (state) =>
+      set({ state, calculated: calculateModel(state), auditLog: [], lastChangedMetrics: [], history: [], historyLabels: [], lastError: null }),
+
     undo: () => {
       const cur = get();
       const prev = cur.history.at(-1);

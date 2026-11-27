@@ -1,9 +1,12 @@
 import { summarizeState } from "@/copilot/summary";
 import {
+  AiReviewSchema,
   CopilotProposalSchema,
   NarrationSchema,
   type CopilotErrorCode,
+  type AiReview,
   type CopilotProposal,
+  type ReviewInput,
 } from "@/copilot/schemas";
 import type { AuditLogEntry } from "@/engine/diffEngine";
 import type { ModelState } from "@/types/model";
@@ -48,4 +51,8 @@ export function requestProposal(prompt: string, state: ModelState, signal?: Abor
 
 export function requestNarration(entry: AuditLogEntry, signal?: AbortSignal) {
   return post<string>({ mode: "narrate_change", entry }, (json) => NarrationSchema.parse(json).note, signal);
+}
+
+export function requestReview(review: ReviewInput, signal?: AbortSignal) {
+  return post<AiReview>({ mode: "review_model", review }, (json) => AiReviewSchema.parse(json), signal);
 }

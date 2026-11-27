@@ -46,3 +46,22 @@ export function narrateUserMessage(entry: AuditLogEntry): string {
     entry.filledGaps?.length ? `Assumptions behind the change: ${entry.filledGaps.join(" ")}` : "",
   ].filter(Boolean).join("\n");
 }
+
+export const REVIEW_SYSTEM = `You are an experienced CFO and investor reviewing a founder's month-by-month financial model before it is shown to a bank or investors.
+
+You receive the business brief, every input rule in plain English, the headline results, and the blind spots automated checks have already raised. Find what a careful reviewer would still challenge for THIS business: missing cost lines typical of the industry, revenue mechanics that ignore churn, capacity or ramp-up, timing that ignores how cash really moves (deposits, inventory, seasonality, payment terms), regulatory or licensing costs, key-person risk, or growth that the costs could not support.
+
+Rules:
+- Do not repeat anything already flagged.
+- Be specific to the brief; skip generic advice.
+- Do not calculate new figures; refer only to numbers you were given.
+- Plain English, no markdown.`;
+
+export function reviewUserMessage(input: { model: unknown; rules: string[]; results: string[]; alreadyFlagged: string[] }): string {
+  return [
+    "<business_and_settings>", JSON.stringify(input.model, null, 2), "</business_and_settings>",
+    "<input_rules>", ...input.rules.map((r) => `- ${r}`), "</input_rules>",
+    "<results>", ...input.results.map((r) => `- ${r}`), "</results>",
+    "<already_flagged>", ...(input.alreadyFlagged.length ? input.alreadyFlagged.map((r) => `- ${r}`) : ["- (none)"]), "</already_flagged>",
+  ].join("\n");
+}

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
 import { calculateModel } from "@/engine/calculateModel";
 import { computeModelDiff } from "@/engine/diffEngine";
-import { COPILOT_MODEL, CopilotError, generateDrivers, narrateChange, toErrorResponse, type CopilotClient } from "../service";
+import { COPILOT_MODEL, CopilotError, generateDrivers, narrateChange, reviewBlindSpots, toErrorResponse, type CopilotClient } from "../service";
 import { b2bProposal, SUMMARY } from "./fixtures";
 
 /** Fake SDK client whose beta.messages.parse resolves to the given response. */
@@ -75,5 +75,19 @@ describe("toErrorResponse", () => {
     [new Error("weird"), 500, "upstream_error"],
   ])("%s → %i", (err, status, code) => {
     expect(toErrorResponse(err)).toMatchObject({ status, body: { code } });
+  });
+});
+
+describe("reviewBlindSpots", () => {
+  it("sends the model in words and caps the answer at six blind spots", async () => {
+    const spots = Array.from({ length: 8 }, (_, i) => ({ title: `Gap ${i}`, detail: "d", question: "q?" }));
+    const { client, parse } = fakeClient({ stop_reason: "end_turn", parsed_output: { blindSpots: spots } });
+    const out = await reviewBlindSpots(client, {
+      model: SUMMARY, rules: ["Online · units: 900 · +5%/mo"], results: ["Lowest cash $44k"], alreadyFlagged: ["No people costs"],
+    });
+    expect(out.blindSpots).toHaveLength(6);
+    const msg = parse.mock.calls[0][0].messages[0].content as string;
+    expect(msg).toContain("Online · units: 900 · +5%/mo");
+    expect(msg).toContain("<already_flagged>\n- No people costs");
   });
 });

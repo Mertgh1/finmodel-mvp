@@ -3,10 +3,10 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { ZodError, type z } from "zod";
 import type { AuditLogEntry } from "@/engine/diffEngine";
 import { aiProposalToDomain } from "./expand";
-import { GENERATE_SYSTEM, generateUserMessage, NARRATE_SYSTEM, narrateUserMessage } from "./prompts";
+import { GENERATE_SYSTEM, generateUserMessage, NARRATE_SYSTEM, narrateUserMessage, REVIEW_SYSTEM, reviewUserMessage } from "./prompts";
 import {
-  AiProposalSchema, NarrationSchema,
-  type CopilotErrorBody, type CopilotErrorCode, type CopilotProposal, type StateSummary,
+  AiProposalSchema, AiReviewSchema, NarrationSchema,
+  type AiReview, type CopilotErrorBody, type ReviewInput, type CopilotErrorCode, type CopilotProposal, type StateSummary,
 } from "./schemas";
 
 export const COPILOT_MODEL = "claude-opus-5-5";
@@ -75,6 +75,18 @@ export async function narrateChange(client: CopilotClient, entry: AuditLogEntry)
     maxTokens: 4_000,
   });
   return note.trim();
+}
+
+/** Model in words + results → business-specific blind spots the fixed checks can't know about. */
+export async function reviewBlindSpots(client: CopilotClient, input: ReviewInput): Promise<AiReview> {
+  const review = await parseStructured(client, {
+    system: REVIEW_SYSTEM,
+    user: reviewUserMessage(input),
+    schema: AiReviewSchema,
+    effort: "medium",
+    maxTokens: 8_000,
+  });
+  return { blindSpots: review.blindSpots.slice(0, 6) };
 }
 
 /** Map any failure to a clean status + JSON body. Most specific SDK errors first. */

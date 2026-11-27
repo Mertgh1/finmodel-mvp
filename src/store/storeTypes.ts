@@ -50,6 +50,8 @@ export interface ModelStore {
   applyCopilotChanges: (proposal: CopilotProposal) => boolean;
   /** Store the AI's plain-English note on an audit entry (not a model change: no history). */
   attachAuditNote: (entryId: string, note: string) => void;
+  /** Restore a saved model as the starting point (no audit entry, empty undo history). */
+  restoreModel: (state: ModelState) => void;
   undo: () => void;
   resetToDefault: () => void;
 }

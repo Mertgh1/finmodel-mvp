@@ -135,7 +135,31 @@ export const NarrationSchema = z.object({
 });
 
 /* ------------------------------------------------------------------------------------------
- * 5. Request / response envelopes for POST /api/copilot.
+ * 5. Blind-spot review: the model in words + its results → extra business-specific blind spots.
+ * ---------------------------------------------------------------------------------------- */
+
+export const ReviewInputSchema = z.object({
+  model: StateSummarySchema,
+  /** Every rule written out in plain English ("Online sales · units: 900 · +5%/mo"). */
+  rules: z.array(z.string().max(300)).max(80),
+  /** Headline results, already formatted ("Lowest cash: $44k in Jun '28"). */
+  results: z.array(z.string().max(300)).max(30),
+  /** Titles of blind spots the built-in checks already raised. */
+  alreadyFlagged: z.array(z.string().max(200)).max(40),
+});
+export type ReviewInput = z.infer<typeof ReviewInputSchema>;
+
+export const AiReviewSchema = z.object({
+  blindSpots: z.array(z.object({
+    title: z.string().describe("Short headline of the blind spot"),
+    detail: z.string().describe("1-2 sentences: what is missing or doubtful, and why it matters for this business"),
+    question: z.string().describe("The question the founder should answer to resolve it"),
+  })).describe("3-6 blind spots specific to this business, not already flagged"),
+});
+export type AiReview = z.infer<typeof AiReviewSchema>;
+
+/* ------------------------------------------------------------------------------------------
+ * 6. Request / response envelopes for POST /api/copilot.
  * ---------------------------------------------------------------------------------------- */
 
 export const CopilotRequestSchema = z.discriminatedUnion("mode", [
@@ -147,6 +171,10 @@ export const CopilotRequestSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("narrate_change"),
     entry: AuditLogEntrySchema,
+  }),
+  z.object({
+    mode: z.literal("review_model"),
+    review: ReviewInputSchema,
   }),
 ]);
 export type CopilotRequest = z.infer<typeof CopilotRequestSchema>;

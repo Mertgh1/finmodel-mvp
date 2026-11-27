@@ -1,11 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { CopilotRequestSchema, type CopilotErrorBody } from "@/copilot/schemas";
-import { generateDrivers, narrateChange, toErrorResponse } from "@/copilot/service";
+import { generateDrivers, narrateChange, reviewBlindSpots, toErrorResponse } from "@/copilot/service";
 
 /**
  * POST /api/copilot
  *   { mode: "generate_drivers", prompt, model }  → CopilotProposal (exact 36-month arrays)
  *   { mode: "narrate_change", entry }            → { note }
+ *   { mode: "review_model", review }              → { blindSpots: [{ title, detail, question }] }
  * Errors: 400 invalid request · 503 no API key · 422 refusal · 429 rate limit · 500/502 failures.
  */
 
@@ -41,6 +42,9 @@ export async function POST(request: Request): Promise<Response> {
     const body = parsed.data;
     if (body.mode === "generate_drivers") {
       return Response.json(await generateDrivers(client, body.prompt, body.model));
+    }
+    if (body.mode === "review_model") {
+      return Response.json(await reviewBlindSpots(client, body.review));
     }
     return Response.json({ note: await narrateChange(client, body.entry) });
   } catch (err) {

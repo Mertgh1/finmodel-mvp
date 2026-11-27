@@ -8,6 +8,7 @@ vi.mock("../service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../service")>()),
   generateDrivers: vi.fn(),
   narrateChange: vi.fn(),
+  reviewBlindSpots: vi.fn(),
 }));
 
 const post = (body: unknown) =>
@@ -61,6 +62,13 @@ describe("POST /api/copilot", () => {
     const res = await post({ mode: "narrate_change", entry });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ note: "Cash moved into receivables." });
+  });
+
+  it("returns blind spots for review_model", async () => {
+    vi.mocked(service.reviewBlindSpots).mockResolvedValue({ blindSpots: [{ title: "Deposits", detail: "d", question: "q?" }] });
+    const res = await post({ mode: "review_model", review: { model: SUMMARY, rules: [], results: [], alreadyFlagged: [] } });
+    expect(res.status).toBe(200);
+    expect((await res.json()).blindSpots[0].title).toBe("Deposits");
   });
 
   it("maps service failures to clean JSON errors", async () => {
