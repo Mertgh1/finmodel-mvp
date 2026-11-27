@@ -1,30 +1,32 @@
 "use client";
 
-import { CopilotBar } from "@/components/CopilotBar";
+import { useEffect } from "react";
+import { AppNav } from "@/components/header/AppNav";
 import { WorkspaceHeader } from "@/components/header/WorkspaceHeader";
-import { AuditTrail } from "@/components/model/AuditTrail";
-import { KpiStrip } from "@/components/model/KpiStrip";
-import { StatementPanel } from "@/components/model/StatementPanel";
-import { BusinessLogicStudio } from "@/components/studio/BusinessLogicStudio";
+import { BuildPage } from "@/components/pages/BuildPage";
+import { SetupPage } from "@/components/setup/SetupPage";
+import { startAuditNarrator } from "@/lib/auditNarrator";
+import { useUiStore } from "@/store/useUiStore";
 
-/** Two-pane workspace: assumptions (40%) on the left, live model + audit trail (60%) on the right. */
+/** App shell: header, the four modelling stages, and the active page. */
 export function Workspace() {
+  const page = useUiStore((s) => s.page);
+  // Explain each change in plain English in the background, whichever page it was made on.
+  useEffect(() => startAuditNarrator(), []);
+
   return (
     <div className="flex h-dvh flex-col">
       <WorkspaceHeader />
-      <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[2fr_3fr]">
-        <aside className="flex min-h-0 flex-col overflow-hidden border-b bg-muted/30 lg:border-r lg:border-b-0">
-          <CopilotBar />
-          <div className="min-h-0 flex-1">
-            <BusinessLogicStudio />
-          </div>
-        </aside>
-        <section className="flex min-h-0 min-w-0 flex-col gap-3 p-3">
-          <KpiStrip />
-          <StatementPanel />
-          <AuditTrail />
-        </section>
-      </main>
+      <AppNav />
+      {page === "build" && <BuildPage />}
+      {page !== "build" && (
+        <div className="min-h-0 flex-1 overflow-y-auto bg-muted/20">
+          {page === "setup" && <SetupPage />}
+          {(page === "scenarios" || page === "analysis") && (
+            <p className="p-6 text-sm text-muted-foreground">This stage is being built.</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

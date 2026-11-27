@@ -43,7 +43,7 @@ export interface ModelStore {
   /** Type a value into one month (null clears the manual edit and returns to the rule). */
   setCellOverride: (target: RuleTarget, month: number, value: number | null) => void;
   /** Replace the whole model (e.g. from the guided setup) as one undoable change. */
-  loadModel: (state: ModelState, label: string) => boolean;
+  loadModel: (state: ModelState, label: string, filledGaps?: string[]) => boolean;
   /** Merge an AI proposal as ONE undoable change; its audit entry carries the AI's filled gaps. */
   applyCopilotChanges: (proposal: CopilotProposal) => boolean;
   /** Store the AI's plain-English note on an audit entry (not a model change: no history). */

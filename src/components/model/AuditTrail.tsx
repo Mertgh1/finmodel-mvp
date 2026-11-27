@@ -1,8 +1,6 @@
 "use client";
 
 import { History } from "lucide-react";
-import { useEffect } from "react";
-import { startAuditNarrator } from "@/lib/auditNarrator";
 import { useCopilotStore } from "@/store/useCopilotStore";
 import { useModelStore } from "@/store/useModelStore";
 import { AuditEntryCard } from "./AuditEntryCard";
@@ -12,9 +10,6 @@ export function AuditTrail() {
   const currency = useModelStore((s) => s.state.config.currency);
   const lastError = useModelStore((s) => s.lastError);
   const aiAvailable = useCopilotStore((s) => s.aiAvailable);
-
-  // Explain each new change in plain English in the background.
-  useEffect(() => startAuditNarrator(), []);
 
   return (
     <div className="flex h-72 shrink-0 flex-col rounded-lg border bg-card shadow-xs">

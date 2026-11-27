@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Lightbulb, Sparkles, X } from "lucide-react";
+import { Check, HelpCircle, Lightbulb, Sparkles, X } from "lucide-react";
 import type * as React from "react";
 import { COST_CATEGORY_LABELS, COST_INPUT, COST_TYPE_LABELS, REVENUE_FIELDS, REVENUE_TYPE_LABELS } from "@/components/studio/labels";
 import { Badge } from "@/components/ui/badge";
@@ -37,14 +37,18 @@ function Item({ name, isNew, meta, children }: { name: string; isNew: boolean; m
 
 interface ProposalPreviewProps {
   proposal: CopilotProposal;
+  /** Month labels for the model being drafted (defaults to the current model's). */
+  months?: string[];
+  applyLabel?: string;
   onApply: () => void;
   onDiscard: () => void;
 }
 
 /** Preview & Confirm: nothing touches the model until the user clicks Apply. */
-export function ProposalPreview({ proposal, onApply, onDiscard }: ProposalPreviewProps) {
+export function ProposalPreview({ proposal, onApply, onDiscard, months: givenMonths, applyLabel = "Apply to model" }: ProposalPreviewProps) {
   const state = useModelStore((s) => s.state);
-  const months = useModelStore((s) => s.calculated.months);
+  const modelMonths = useModelStore((s) => s.calculated.months);
+  const months = givenMonths ?? modelMonths;
   const cur = state.config.currency;
   const exists = (list: { id: string }[], id: string) => list.some((i) => i.id === id);
   const streamNames = [...state.revenueDrivers, ...proposal.revenueDrivers];
@@ -95,8 +99,19 @@ export function ProposalPreview({ proposal, onApply, onDiscard }: ProposalPrevie
         </div>
       )}
 
+      {proposal.followUpQuestions.length > 0 && (
+        <div className="rounded-md border border-sky-200 bg-sky-50 p-2.5 dark:border-sky-900 dark:bg-sky-950/30">
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-sky-900 dark:text-sky-200">
+            <HelpCircle className="size-3.5" /> Questions to think about
+          </p>
+          <ul className="list-disc space-y-0.5 pl-5 text-xs text-sky-950 dark:text-sky-100">
+            {proposal.followUpQuestions.map((q, i) => <li key={i}>{q}</li>)}
+          </ul>
+        </div>
+      )}
+
       <div className="flex items-center gap-2">
-        <Button size="sm" onClick={onApply}><Check /> Apply to model</Button>
+        <Button size="sm" onClick={onApply}><Check /> {applyLabel}</Button>
         <Button size="sm" variant="ghost" onClick={onDiscard}><X /> Discard</Button>
         <span className="ml-auto text-[11px] text-muted-foreground">Applied as one change · Undo reverts it</span>
       </div>

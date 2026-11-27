@@ -3,6 +3,7 @@
 import { ChartLine, RotateCcw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useModelStore } from "@/store/useModelStore";
+import { useUiStore } from "@/store/useUiStore";
 import { ConfigPills } from "./ConfigPills";
 import { ExportButton } from "./ExportButton";
 
@@ -11,6 +12,8 @@ export function WorkspaceHeader() {
   const undoLabel = useModelStore((s) => s.historyLabels.at(-1));
   const undo = useModelStore((s) => s.undo);
   const resetToDefault = useModelStore((s) => s.resetToDefault);
+  // The model's own settings are irrelevant while answering the setup questions.
+  const onSetup = useUiStore((s) => s.page === "setup");
 
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-card px-4 py-2.5">
@@ -23,7 +26,7 @@ export function WorkspaceHeader() {
           <p className="text-[11px] text-muted-foreground">Live 3-statement model · 36 months</p>
         </div>
       </div>
-      <ConfigPills />
+      {!onSetup && <ConfigPills />}
       <div className="ml-auto flex items-center gap-1.5">
         <Button variant="outline" size="sm" onClick={undo} disabled={!canUndo}
           title={undoLabel ? `Undo: ${undoLabel}` : "Nothing to undo"}>

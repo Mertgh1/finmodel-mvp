@@ -133,7 +133,8 @@ export const useModelStore = create<ModelStore>()((set, get) => {
       get().updateRule(target, setOverride(rule, month, value), label);
     },
 
-    loadModel: (state, label) => commit(label, () => state),
+    loadModel: (state, label, filledGaps) =>
+      commit(label, () => state, filledGaps?.length ? { filledGaps } : {}),
 
     applyCopilotChanges: (proposal) => {
       const label = describeProposal(get().state, proposal);

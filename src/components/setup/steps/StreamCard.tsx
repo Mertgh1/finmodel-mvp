@@ -1,0 +1,118 @@
+"use client";
+
+import { Trash2 } from "lucide-react";
+import { MonthSelect } from "@/components/fields/MonthSelect";
+import { NumericField } from "@/components/fields/NumericField";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { currencySymbol } from "@/lib/format";
+import { SEASON_PRESETS, SeasonPresetSchema, type StreamAnswer } from "@/setup/answers";
+import { patchItem, useSetupStore } from "@/store/useSetupStore";
+import { Choice, Question, QuestionCard, useSetupMonths } from "../Question";
+
+const KIND_WORDS = {
+  units: { volume: "units sold", price: "price per unit", priceQ: "What is the price per unit?" },
+  subscription: { volume: "paying customers", price: "monthly fee", priceQ: "What does each customer pay per month?" },
+  monthly: { volume: "", price: "", priceQ: "" },
+} as const;
+
+/** The questions for one revenue stream, including what each sale costs. */
+export function StreamCard({ stream, index, canRemove }: { stream: StreamAnswer; index: number; canRemove: boolean }) {
+  const currency = useSetupStore((s) => s.answers.currency);
+  const set = useSetupStore((s) => s.setAnswers);
+  const months = useSetupMonths();
+  const sym = currencySymbol(currency);
+  const patch = (p: Partial<StreamAnswer>) => set(patchItem("streams", stream.id, p));
+  const words = KIND_WORDS[stream.kind];
+
+  return (
+    <QuestionCard
+      title={`Revenue stream ${index + 1}${stream.name ? `: ${stream.name}` : ""}`}
+      actions={canRemove && (
+        <Button variant="ghost" size="icon-sm" aria-label="Remove stream"
+          onClick={() => set((a) => ({ ...a, streams: a.streams.filter((s) => s.id !== stream.id) }))}>
+          <Trash2 className="text-muted-foreground" />
+        </Button>
+      )}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Question q="What do you call this revenue stream?">
+          <Input value={stream.name} placeholder="e.g. Online sales" onChange={(e) => patch({ name: e.target.value })} />
+        </Question>
+        <Question q="When does it start earning?">
+          <MonthSelect aria-label="Stream start" months={months} value={stream.startMonth} onChange={(startMonth) => patch({ startMonth })} />
+        </Question>
+      </div>
+
+      <Question q="How do you charge for it?">
+        <Choice label="Revenue model" value={stream.kind} onChange={(kind) => patch({ kind })} options={[
+          { value: "units", label: "Units × price", hint: "Products, orders, hours, tickets" },
+          { value: "subscription", label: "Subscriptions", hint: "Customers paying a monthly fee" },
+          { value: "monthly", label: "A monthly amount", hint: "Contracts, retainers, rough estimates" },
+        ]} />
+      </Question>
+
+      {stream.kind === "monthly" ? (
+        <Question q="How much revenue in its first month?">
+          <NumericField aria-label="First month revenue" unit="currency" prefix={sym} min={0} value={stream.startAmount}
+            onCommit={(startAmount) => patch({ startAmount })} />
+        </Question>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Question q={`How many ${words.volume} in the first month?`}>
+            <NumericField aria-label="Starting volume" unit="count" min={0} value={stream.startVolume}
+              onCommit={(startVolume) => patch({ startVolume })} />
+          </Question>
+          <Question q={words.priceQ}>
+            <NumericField aria-label="Price" unit="currency" prefix={sym} min={0} value={stream.price}
+              onCommit={(price) => patch({ price })} />
+          </Question>
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Question q={`How fast will ${stream.kind === "monthly" ? "it" : words.volume} grow?`}
+          hint="Your growth rule. You can add slow-downs or step changes later on the Build page.">
+          <div className="flex gap-2">
+            <NumericField aria-label="Growth rate" unit="rate" min={-100} className="w-28" value={stream.growthPct}
+              onCommit={(growthPct) => patch({ growthPct })} />
+            <NativeSelect aria-label="Growth period" className="flex-1" value={stream.growthBasis}
+              onChange={(e) => patch({ growthBasis: e.target.value === "annual_smooth" ? "annual_smooth" : "monthly" })}>
+              <option value="monthly">per month</option>
+              <option value="annual_smooth">per year</option>
+            </NativeSelect>
+          </div>
+        </Question>
+        {stream.kind !== "monthly" && (
+          <Question q={`Will the ${words.price} rise each year?`} hint="Applied once a year from the stream's start.">
+            <NumericField aria-label="Yearly price increase" unit="rate" min={-100} value={stream.priceRaisePct}
+              onCommit={(priceRaisePct) => patch({ priceRaisePct })} />
+          </Question>
+        )}
+      </div>
+
+      <Question q="Is it seasonal?">
+        <NativeSelect aria-label="Seasonality" value={stream.season}
+          onChange={(e) => patch({ season: SeasonPresetSchema.parse(e.target.value) })}>
+          {SeasonPresetSchema.options.map((s) => <option key={s} value={s}>{SEASON_PRESETS[s].label}</option>)}
+        </NativeSelect>
+      </Question>
+
+      <Question q="What does each sale cost you directly?" hint="Materials, stock, delivery, payment fees: costs that rise with sales of this stream.">
+        <div className="flex flex-wrap items-center gap-2">
+          <Choice label="Direct cost type" value={stream.directCost} onChange={(directCost) => patch({ directCost })} options={[
+            { value: "percent", label: "% of its revenue" },
+            ...(stream.kind === "monthly" ? [] : [{ value: "per_unit" as const, label: stream.kind === "units" ? "Cost per unit" : "Cost per customer" }]),
+            { value: "none", label: "Nothing significant" },
+          ]} />
+          {stream.directCost !== "none" && (
+            <NumericField aria-label="Direct cost" className="w-32" min={0}
+              unit={stream.directCost === "percent" ? "rate" : "currency"} prefix={stream.directCost === "percent" ? undefined : sym}
+              value={stream.directCostValue} onCommit={(directCostValue) => patch({ directCostValue })} />
+          )}
+        </div>
+      </Question>
+    </QuestionCard>
+  );
+}

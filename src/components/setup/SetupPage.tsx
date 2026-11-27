@@ -1,0 +1,71 @@
+"use client";
+
+import { ArrowLeft, ArrowRight, Check, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { SETUP_STEPS, useSetupStore } from "@/store/useSetupStore";
+import { AiDraftPanel } from "./AiDraftPanel";
+import { BriefStep } from "./steps/BriefStep";
+import { CashTaxStep } from "./steps/CashTaxStep";
+import { CostsStep } from "./steps/CostsStep";
+import { FundingStep } from "./steps/FundingStep";
+import { RevenueStep } from "./steps/RevenueStep";
+import { ReviewStep } from "./steps/ReviewStep";
+
+const STEP_INTRO = [
+  "Start with a short brief. It frames everything the model and the review will ask.",
+  "How the business earns money, stream by stream, and the rule each one grows by.",
+  "What it costs to run the business, including rent escalations and salary raises.",
+  "Up-front investments and any borrowing.",
+  "When cash actually moves, and tax.",
+  "Check the first look, then build the model.",
+];
+
+/** Guided setup: a brief, then a series of questions, then the model is generated from the answers. */
+export function SetupPage() {
+  const step = useSetupStore((s) => s.step);
+  const setStep = useSetupStore((s) => s.setStep);
+  const reset = useSetupStore((s) => s.reset);
+  const last = SETUP_STEPS.length - 1;
+
+  return (
+    <div className="mx-auto grid w-full max-w-6xl gap-6 p-4 md:grid-cols-[13rem_1fr] md:p-6">
+      <nav aria-label="Setup steps" className="space-y-1 md:sticky md:top-4 md:self-start">
+        {SETUP_STEPS.map((label, i) => (
+          <button key={label} type="button" onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined}
+            className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm",
+              i === step ? "bg-card font-medium shadow-xs ring-1 ring-border" : "text-muted-foreground hover:bg-muted")}>
+            <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs",
+              i < step ? "bg-emerald-600 text-white" : i === step ? "bg-primary text-primary-foreground" : "bg-muted")}>
+              {i < step ? <Check className="size-3.5" /> : i + 1}
+            </span>
+            {label}
+          </button>
+        ))}
+        <Button variant="ghost" size="xs" className="mt-2 text-muted-foreground" onClick={reset}>
+          <RotateCcw /> Start the questions over
+        </Button>
+      </nav>
+
+      <div className="min-w-0 space-y-4">
+        <header>
+          <p className="text-xs text-muted-foreground">Step {step + 1} of {SETUP_STEPS.length}</p>
+          <h2 className="text-xl font-semibold">{SETUP_STEPS[step]}</h2>
+          <p className="text-sm text-muted-foreground">{STEP_INTRO[step]}</p>
+        </header>
+
+        {step === 0 && <><BriefStep /><AiDraftPanel /></>}
+        {step === 1 && <RevenueStep />}
+        {step === 2 && <CostsStep />}
+        {step === 3 && <FundingStep />}
+        {step === 4 && <CashTaxStep />}
+        {step === 5 && <ReviewStep />}
+
+        <div className="flex items-center justify-between border-t pt-4">
+          <Button variant="outline" onClick={() => setStep(step - 1)} disabled={step === 0}><ArrowLeft /> Back</Button>
+          {step < last && <Button onClick={() => setStep(step + 1)}>Next: {SETUP_STEPS[step + 1]} <ArrowRight /></Button>}
+        </div>
+      </div>
+    </div>
+  );
+}
