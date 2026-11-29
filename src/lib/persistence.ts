@@ -1,4 +1,5 @@
 import { SetupAnswersSchema, type SetupAnswers } from "@/setup/answers";
+import { migrateModel } from "@/types/migrate";
 import { ModelStateSchema, type ModelState } from "@/types/model";
 
 /**
@@ -7,7 +8,9 @@ import { ModelStateSchema, type ModelState } from "@/types/model";
  * .json file. Storage may be unavailable (private mode, sandboxed frames): every call is safe.
  */
 
-const MODEL_KEY = "finmodel.model.v2";
+const MODEL_KEY = "finmodel.model.v3";
+/** Earlier versions' keys, migrated on first load. */
+const LEGACY_MODEL_KEYS = ["finmodel.model.v2"];
 const SETUP_KEY = "finmodel.setup.v1";
 
 function read(key: string): unknown {
@@ -34,8 +37,11 @@ export const saveModelLocally = (state: ModelState) => write(MODEL_KEY, { savedA
 export const saveSetupLocally = (answers: SetupAnswers, step: number) => write(SETUP_KEY, { answers, step });
 
 export function loadLocalModel(): ModelState | null {
-  const parsed = ModelStateSchema.safeParse((read(MODEL_KEY) as { state?: unknown } | null)?.state);
-  return parsed.success ? parsed.data : null;
+  for (const key of [MODEL_KEY, ...LEGACY_MODEL_KEYS]) {
+    const state = migrateModel((read(key) as { state?: unknown } | null)?.state);
+    if (state) return state;
+  }
+  return null;
 }
 
 export function loadLocalSetup(): { answers: SetupAnswers; step: number } | null {
@@ -46,7 +52,7 @@ export function loadLocalSetup(): { answers: SetupAnswers; step: number } | null
 
 export function clearLocal(): void {
   try {
-    globalThis.localStorage?.removeItem(MODEL_KEY);
+    for (const key of [MODEL_KEY, ...LEGACY_MODEL_KEYS]) globalThis.localStorage?.removeItem(key);
     globalThis.localStorage?.removeItem(SETUP_KEY);
   } catch {
     // storage unavailable: nothing to clear
@@ -55,12 +61,14 @@ export function clearLocal(): void {
 
 /** A model file: versioned JSON that round-trips through ModelStateSchema. */
 export function modelToFile(state: ModelState): Blob {
-  return new Blob([JSON.stringify({ app: "finmodel", version: 2, state }, null, 2)], { type: "application/json" });
+  return new Blob([JSON.stringify({ app: "finmodel", version: state.version, state }, null, 2)], { type: "application/json" });
 }
 
 export function modelFromFileText(text: string): { ok: true; state: ModelState } | { ok: false; error: string } {
   try {
     const json = JSON.parse(text) as { state?: unknown };
+    const migrated = migrateModel(json.state ?? json); // older files are upgraded automatically
+    if (migrated) return { ok: true, state: migrated };
     const parsed = ModelStateSchema.safeParse(json.state ?? json);
     if (parsed.success) return { ok: true, state: parsed.data };
     const issue = parsed.error.issues[0];

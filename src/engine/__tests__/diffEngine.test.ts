@@ -47,10 +47,10 @@ describe("computeModelDiff", () => {
 
   it("records rows for added or removed drivers", () => {
     const next = structuredClone(base);
-    next.capexItems = next.capexItems.slice(1);
+    next.assets = next.assets.slice(1);
     const { changedMetrics, impacts } = diff(next)!;
-    expect(changedMetrics).toContain(`sch.capex.${base.capexItems[0].id}.additions`);
-    expect(impacts.find((i) => i.metric === "capex" && i.year === 1)!.delta).toBe(-base.capexItems[0].amount);
+    expect(changedMetrics).toContain(`sch.capex.${base.assets[0].id}.additions`);
+    expect(impacts.find((i) => i.metric === "capex" && i.year === 1)!.delta).toBe(-base.assets[0].cost);
   });
 
   it("logs input-only changes (e.g. rename) with no impacts", () => {

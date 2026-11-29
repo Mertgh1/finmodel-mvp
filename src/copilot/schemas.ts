@@ -1,12 +1,16 @@
 import { z } from "zod";
 import type { AuditLogEntry } from "@/engine/diffEngine";
 import {
-  CapexItemSchema,
-  GrowthBasisSchema,
+  AssetSchema,
+  BusinessUnitSchema,
   CostCategorySchema,
   CostDriverSchema,
-  CostDriverTypeSchema,
   DebtItemSchema,
+  DepreciationMethodSchema,
+  DirectCostKindSchema,
+  GrowthBasisSchema,
+  OfferingSchema,
+  PayrollRoleSchema,
   RevenueDriverSchema,
   RevenueDriverTypeSchema,
 } from "@/types/model";
@@ -26,9 +30,13 @@ export const StateSummarySchema = z.object({
   corporateTaxRate: z.number(),
   dsoDays: z.number(),
   dpoDays: z.number(),
-  revenueDrivers: z.array(NamedItem.extend({ type: RevenueDriverTypeSchema })),
-  costDrivers: z.array(NamedItem.extend({ category: CostCategorySchema, type: CostDriverTypeSchema })),
-  capexItems: z.array(NamedItem),
+  businessUnits: z.array(z.object({ id: z.string(), name: z.string(), central: z.boolean() })),
+  revenueDrivers: z.array(NamedItem.extend({
+    unitId: z.string(), offering: OfferingSchema, type: RevenueDriverTypeSchema, directCosts: z.array(z.string()),
+  })),
+  costDrivers: z.array(NamedItem.extend({ unitId: z.string(), category: CostCategorySchema, type: z.string() })),
+  payroll: z.array(NamedItem.extend({ unitId: z.string(), category: CostCategorySchema })),
+  assets: z.array(NamedItem.extend({ unitId: z.string() })),
   debtItems: z.array(NamedItem),
 });
 export type StateSummary = z.infer<typeof StateSummarySchema>;
@@ -49,39 +57,63 @@ const Segment = z.object({
 });
 const Curve = z.array(Segment).describe("Growth rule as segments; months before the first segment are 0. Empty = all zero.");
 const TargetId = z.string().nullable().describe("id of an existing item to replace, or null to add a new one");
+const UnitName = z.string().describe("Name of the business unit / cost center it belongs to (existing or new); '' = the main unit");
 
 export const AiProposalSchema = z.object({
   revenueDrivers: z.array(z.object({
     targetId: TargetId,
     name: z.string(),
+    unitName: UnitName,
+    offering: OfferingSchema.describe("product = sells goods; service = sells time, treatments, sessions or access"),
     type: RevenueDriverTypeSchema,
-    pricePerUnit: Curve.describe("unit_price_volume: price per unit; recurring_mrr: revenue per customer per month; else []"),
-    volume: Curve.describe("unit_price_volume: units per month; recurring_mrr: active customers; else []"),
+    pricePerUnit: Curve.describe("unit_price_volume: price per unit or session; recurring_mrr: fee per customer per month; else []"),
+    volume: Curve.describe("unit_price_volume: units or sessions per month; recurring_mrr: active customers; else []"),
     monthlyAmount: Curve.describe("monthly_direct: revenue per month; else []"),
+    directCosts: z.array(z.object({
+      name: z.string(),
+      kind: DirectCostKindSchema.describe(
+        "per_unit = currency per unit/session (product cost, handling, consumables); percent_of_revenue = DECIMAL share (commission, card fees); labor = staff time (set minutesPerUnit; curve = hourly rate); fixed_monthly = currency per month dedicated to this driver (device maintenance)"),
+      curve: Curve,
+      minutesPerUnit: z.number().describe("labor only: minutes of staff time per unit/session; else 0"),
+    })).describe("Every cost that comes with selling this driver"),
   })),
   costDrivers: z.array(z.object({
     targetId: TargetId,
     name: z.string(),
+    unitName: UnitName,
     category: CostCategorySchema,
-    type: CostDriverTypeSchema,
-    monthlyInputs: Curve.describe(
-      "fixed_monthly: currency per month; percent_of_revenue: DECIMAL share (0.5 = 50%); per_unit_sold: currency per unit"),
-    linkedTo: z.array(z.string()).describe(
-      "For percent_of_revenue / per_unit_sold: ids or exact names of the revenue streams this cost follows; [] = all revenue"),
+    type: z.enum(["fixed_monthly", "percent_of_revenue"]),
+    monthlyInputs: Curve.describe("fixed_monthly: currency per month; percent_of_revenue: DECIMAL share"),
+    revenueScope: z.enum(["unit", "company"]).describe("percent_of_revenue: share of its unit's revenue or of the company's"),
+  })).describe("General (indirect) costs: rent, utilities, marketing, software, admin"),
+  payroll: z.array(z.object({
+    targetId: TargetId,
+    title: z.string(),
+    unitName: UnitName,
+    category: CostCategorySchema,
+    headcount: Curve.describe("People in the role over time (value = number of people; use new levels for hiring steps)"),
+    monthlySalary: z.number(),
+    annualRaisePct: z.number(),
+    employerCostPct: z.number().describe("Employer charges and benefits on top of salary, in percent"),
   })),
-  capexItems: z.array(z.object({
+  assets: z.array(z.object({
     targetId: TargetId,
     name: z.string(),
-    purchaseMonth: z.number().describe("Whole 0-based month of purchase (0-35)"),
-    amount: z.number(),
+    unitName: UnitName,
+    category: z.string(),
+    purchaseMonth: z.number().describe("Whole 0-based month of purchase"),
+    cost: z.number(),
     usefulLifeMonths: z.number().describe("Whole number of months"),
+    method: DepreciationMethodSchema,
+    decliningRatePct: z.number().describe("declining_balance: annual % of remaining value; else 0"),
+    salvageValue: z.number(),
   })),
   debtItems: z.array(z.object({
     targetId: TargetId,
     name: z.string(),
     principal: z.number(),
     annualInterestRate: z.number().describe("DECIMAL annual rate (0.08 = 8%)"),
-    startMonth: z.number().describe("Whole 0-based month the loan is drawn (0-35)"),
+    startMonth: z.number().describe("Whole 0-based month the loan is drawn"),
     termMonths: z.number().describe("Whole number of months"),
   })),
   filledGaps: z.array(z.string()).describe("Every assumption you inferred that the user did not state, one short sentence each"),
@@ -91,13 +123,15 @@ export const AiProposalSchema = z.object({
 export type AiProposal = z.infer<typeof AiProposalSchema>;
 
 /* ------------------------------------------------------------------------------------------
- * 3. What the API returns to the client: domain objects with exact 36-month arrays.
+ * 3. What the API returns to the client: validated domain objects (rules), ready to merge.
  * ---------------------------------------------------------------------------------------- */
 
 export const CopilotProposalSchema = z.object({
+  businessUnits: z.array(BusinessUnitSchema).default([]),
   revenueDrivers: z.array(RevenueDriverSchema),
   costDrivers: z.array(CostDriverSchema),
-  capexItems: z.array(CapexItemSchema),
+  payroll: z.array(PayrollRoleSchema).default([]),
+  assets: z.array(AssetSchema).default([]),
   debtItems: z.array(DebtItemSchema),
   filledGaps: z.array(z.string()),
   followUpQuestions: z.array(z.string()).default([]),

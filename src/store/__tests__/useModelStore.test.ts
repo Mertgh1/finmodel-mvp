@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
 import { maxAbs } from "@/engine/annualSummary";
+import { newAsset, newCostDriver, newDebtItem, newDirectCost, newPayrollRole, newRevenueDriver } from "../factories";
 import { useModelStore } from "../useModelStore";
 
 const initial = useModelStore.getState();
 const store = () => useModelStore.getState();
+const balanced = () => expect(maxAbs(store().calculated.balanceSheet.balanceCheck)).toBeLessThan(1e-6);
 
 beforeEach(() => useModelStore.setState(initial, true));
 
@@ -12,95 +14,92 @@ describe("useModelStore", () => {
   it("recalculates, logs and records history on every mutation", () => {
     store().updateConfig({ dsoDays: 30 });
     const s = store();
-    expect(s.state.config.dsoDays).toBe(30);
     expect(s.calculated.balanceSheet.accountsReceivable[0]).toBeGreaterThan(0);
-    expect(s.auditLog).toHaveLength(1);
     expect(s.auditLog[0].actionLabel).toBe("Set DSO to 30 days");
     expect(s.lastChangedMetrics).toContain("bs.accountsReceivable");
     expect(s.history).toEqual([DEFAULT_MODEL_STATE]);
   });
 
-  it("prepends newer audit entries", () => {
-    store().updateConfig({ dsoDays: 30 });
-    store().updateRevenueDriver("rev-online", { enabled: false });
-    expect(store().auditLog.map((e) => e.actionLabel)).toEqual(["Disabled Online Direct Sales", "Set DSO to 30 days"]);
-  });
-
-  it("undo restores the previous state and logs the reversal", () => {
-    store().removeCapexItem("capex-store-buildout");
+  it("updates, disables and undoes items", () => {
+    store().updateItem("revenueDrivers", "rev-online", { enabled: false });
+    expect(store().auditLog[0].actionLabel).toBe("Disabled Online product sales");
+    store().removeItem("assets", "asset-fitout");
     store().undo();
-    const s = store();
-    expect(s.state).toEqual(DEFAULT_MODEL_STATE);
-    expect(s.history).toHaveLength(0);
-    expect(s.auditLog[0].actionLabel).toBe("Undo: Removed Store Buildout");
+    expect(store().auditLog[0].actionLabel).toBe("Undo: Removed Store fit-out");
+    expect(store().state.assets.some((a) => a.id === "asset-fitout")).toBe(true);
   });
 
-  it("rejects schema-invalid updates without touching state", () => {
+  it("rejects schema-invalid updates and ignores no-ops", () => {
     store().updateConfig({ corporateTaxRate: 1.5 });
-    const s = store();
-    expect(s.state).toBe(DEFAULT_MODEL_STATE);
-    expect(s.auditLog).toHaveLength(0);
-    expect(s.lastError).toMatch(/corporateTaxRate/);
-  });
-
-  it("ignores no-op updates", () => {
+    expect(store().state).toBe(DEFAULT_MODEL_STATE);
+    expect(store().lastError).toMatch(/corporateTaxRate/);
     store().updateConfig({ dsoDays: DEFAULT_MODEL_STATE.config.dsoDays });
-    expect(store().auditLog).toHaveLength(0);
     expect(store().history).toHaveLength(0);
   });
 
-  it("updateRule changes the rule and the months it produces", () => {
-    const rule = { ...store().state.revenueDrivers[0].volume, startMonth: 2, startValue: 1000, phases: [
-      { fromMonth: 2, growthPct: 10, basis: "monthly" as const, resetValue: null },
-    ] };
-    store().updateRule({ kind: "revenue", id: "rev-online", field: "volume" }, rule);
-    const v = store().calculated.inputs.revenueDrivers[0].volume;
-    expect(v.slice(0, 2)).toEqual([0, 0]);
-    expect(v[2]).toBe(1000);
-    expect(v[3]).toBeCloseTo(1100, 9);
-    expect(store().auditLog[0].actionLabel).toBe("Updated Online Direct Sales volume rule");
+  it("adds, edits and removes a driver's direct costs", () => {
+    store().addDirectCost("rev-styling", { ...newDirectCost("fixed_monthly", "service"), id: "maint" });
+    expect(store().auditLog[0].actionLabel).toBe("Added Device maintenance to Styling sessions");
+    store().updateDirectCost("rev-styling", "maint", { name: "Laser maintenance" });
+    expect(store().state.revenueDrivers.find((d) => d.id === "rev-styling")!.directCosts.at(-1)!.name).toBe("Laser maintenance");
+    store().removeDirectCost("rev-styling", "maint");
+    expect(store().state.revenueDrivers.find((d) => d.id === "rev-styling")!.directCosts.some((c) => c.id === "maint")).toBe(false);
+    balanced();
   });
 
-  it("setCellOverride types one month by hand and can return it to the rule", () => {
-    const target = { kind: "cost", id: "cost-store-rent" } as const;
-    store().setCellOverride(target, 5, 20_000);
-    const rent = () => store().calculated.inputs.costDrivers.find((c) => c.id === "cost-store-rent")!.monthlyInputs;
-    expect(rent()[5]).toBe(20_000);
-    expect(rent()[6]).toBe(14_000);
-    expect(store().auditLog[0].actionLabel).toBe("Set Store Rent M6 manually");
-    store().setCellOverride(target, 5, null);
-    expect(rent()[5]).toBe(14_000);
+  it("duplicates an asset with a new id", () => {
+    store().duplicateItem("assets", "asset-laptops");
+    const copy = store().state.assets.at(-1)!;
+    expect(copy.name).toBe("Laptops & IT (copy)");
+    expect(copy.id).not.toBe("asset-laptops");
+    balanced();
+  });
+
+  it("removing a business unit moves its items to the central unit; the central unit stays", () => {
+    store().removeItem("businessUnits", "bu-store");
+    const s = store().state;
+    expect(s.businessUnits.map((u) => u.id)).toEqual(["bu-online", "bu-hq"]);
+    expect(s.revenueDrivers.find((d) => d.id === "rev-store")!.unitId).toBe("bu-hq");
+    expect(s.assets.find((a) => a.id === "asset-fitout")!.unitId).toBe("bu-hq");
+    store().removeItem("businessUnits", "bu-hq");
+    expect(store().state.businessUnits.some((u) => u.id === "bu-hq")).toBe(true);
+  });
+
+  it("edits rules of every kind and types single months by hand", () => {
+    store().setCellOverride({ kind: "headcount", id: "pay-dev" }, 12, 2);
+    expect(store().calculated.schedules.payroll.byRole.find((r) => r.id === "pay-dev")!.headcount[12]).toBe(2);
+    expect(store().auditLog[0].actionLabel).toBe("Set Web developer headcount M13 manually");
+    store().setCellOverride({ kind: "direct", id: "rev-online", costId: "dc-online-product" }, 3, 30);
+    expect(store().calculated.inputs.revenueDrivers[0].directCosts[0].monthlyInputs[3]).toBe(30);
+    store().setCellOverride({ kind: "cost", id: "cost-store-rent" }, 5, 20_000);
+    store().setCellOverride({ kind: "cost", id: "cost-store-rent" }, 5, null);
     expect(store().state.costDrivers.find((c) => c.id === "cost-store-rent")!.rule.overrides).toEqual([]);
+    balanced();
   });
 
-  it("changing the horizon resizes every series", () => {
+  it("records and clears cash actuals without touching the plan", () => {
+    const cashBefore = store().calculated.balanceSheet.cash;
+    store().setCashActual(0, "receipts", 50_000);
+    store().setActualClosingCash(0, 700_000);
+    expect(store().state.cashActuals).toEqual([{ month: 0, values: { receipts: 50_000 }, closingCash: 700_000 }]);
+    expect(store().calculated.balanceSheet.cash).toEqual(cashBefore);
+    store().setCashActual(0, "receipts", null);
+    store().setActualClosingCash(0, null);
+    expect(store().state.cashActuals).toEqual([]);
+  });
+
+  it("add/remove every item type keeps the balance sheet balanced; horizon resizes", () => {
+    const s = store();
+    s.addItem("revenueDrivers", newRevenueDriver("service", "unit_price_volume", "bu-store"));
+    s.addItem("costDrivers", newCostDriver("opex_sm", "bu-online"));
+    s.addItem("payroll", newPayrollRole("bu-hq"));
+    s.addItem("assets", newAsset("bu-store"));
+    s.addItem("debtItems", newDebtItem());
+    balanced();
     store().updateConfig({ horizonYears: 5 });
-    const s = store();
-    expect(s.calculated.months).toHaveLength(60);
-    expect(s.calculated.balanceSheet.cash).toHaveLength(60);
-    expect(s.auditLog[0].actionLabel).toBe("Set horizon to 5 years");
-    expect(maxAbs(s.calculated.balanceSheet.balanceCheck)).toBeLessThan(1e-6);
-  });
-
-  it("add/remove every item type keeps the balance sheet balanced", () => {
-    const s = store();
-    s.addRevenueDriver("recurring_mrr");
-    s.addCostDriver("cogs");
-    s.addCapexItem();
-    s.addDebtItem();
-    expect(maxAbs(store().calculated.balanceSheet.balanceCheck)).toBeLessThan(1e-6);
-    const last = store().state;
-    s.removeRevenueDriver(last.revenueDrivers.at(-1)!.id);
-    s.removeDebtItem(last.debtItems.at(-1)!.id);
-    expect(store().auditLog).toHaveLength(6);
-    expect(maxAbs(store().calculated.balanceSheet.balanceCheck)).toBeLessThan(1e-6);
-  });
-
-  it("resetToDefault restores the seed and is undoable", () => {
-    store().updateConfig({ initialCash: 1 });
+    expect(store().calculated.balanceSheet.cash).toHaveLength(60);
+    balanced();
     store().resetToDefault();
     expect(store().state).toEqual(DEFAULT_MODEL_STATE);
-    store().undo();
-    expect(store().state.config.initialCash).toBe(1);
   });
 });

@@ -32,7 +32,7 @@ describe("generateDrivers", () => {
     expect(params.messages[0].content).toContain("cost-store-rent"); // model summary included
 
     expect(proposal.revenueDrivers[0].amount.startValue).toBe(40_000);
-    expect(proposal.filledGaps[0]).toMatch(/useful life/);
+    expect(proposal.filledGaps[0]).toMatch(/declining-balance life/);
   });
 
   it("maps a refusal to 422 and an incomplete reply to 500", async () => {

@@ -1,55 +1,19 @@
 import { z } from "zod";
+import { MonthIndex, RuleSchema } from "./rules";
+
+export * from "./rules";
+export * from "./resolved";
 
 /**
- * Model inputs are RULES ("from Month 4: $20k, +5%/month, rent +4% every year"), not raw
- * numbers. The engine evaluates rules into monthly series (see engine/rules.ts), so every
- * monthly figure can be traced back to the rule that produced it.
+ * Model inputs (schema v3). Revenue drivers carry their own direct costs; costs, payroll and
+ * assets belong to business units (cost centers); everything that changes over time is a rule.
  */
 
+export const MODEL_VERSION = 3;
 export const HORIZON_YEARS = [3, 4, 5] as const;
 export type HorizonYears = (typeof HORIZON_YEARS)[number];
-/** Longest supported horizon in months (5 years). */
-export const MAX_MONTHS = 60;
-
-/** A series of monthly values (index 0 = first model month). Length = horizon in months. */
-export type MonthlySeries = number[];
-
-/** Zero-based month index (0 = Month 1). */
-const MonthIndex = z.number().int().min(0).max(MAX_MONTHS - 1);
-
-/* ---------------------------------- Rules ---------------------------------- */
-
-export const GrowthBasisSchema = z.enum(["monthly", "annual_smooth", "annual_step"]);
-/** monthly: compounds every month · annual_smooth: yearly rate spread evenly across months ·
- *  annual_step: jumps once every 12 months from the start (rent and salary raises). */
-export type GrowthBasis = z.infer<typeof GrowthBasisSchema>;
-
-export const RulePhaseSchema = z.object({
-  /** Month this growth phase takes effect. */
-  fromMonth: MonthIndex,
-  /** Growth rate in percent (5 = +5%, -2 = -2%). */
-  growthPct: z.number().finite().min(-100),
-  basis: GrowthBasisSchema,
-  /** Optional jump to a new level when the phase starts (e.g. a price change). */
-  resetValue: z.number().finite().nullable(),
-});
-export type RulePhase = z.infer<typeof RulePhaseSchema>;
-
-export const RuleSchema = z.object({
-  startMonth: MonthIndex,
-  startValue: z.number().finite(),
-  /** Growth phases in time order; months before the first phase stay flat. */
-  phases: z.array(RulePhaseSchema),
-  /** Last month the value applies (inclusive); null = runs to the end of the horizon. */
-  endMonth: MonthIndex.nullable(),
-  /** Optional multipliers by calendar month (Jan…Dec), e.g. Dec 1.4 for a holiday peak. */
-  seasonality: z.array(z.number().finite().min(0)).length(12).nullable(),
-  /** Manual cell edits that replace the rule's value in specific months. */
-  overrides: z.array(z.object({ month: MonthIndex, value: z.number().finite() })),
-});
-export type Rule = z.infer<typeof RuleSchema>;
-
-/* ------------------------------ Model inputs ------------------------------- */
+const Id = z.string().min(1);
+const Name = z.string().min(1);
 
 export const ModelConfigSchema = z.object({
   /** First model month, formatted YYYY-MM. */
@@ -60,69 +24,130 @@ export const ModelConfigSchema = z.object({
   corporateTaxRate: z.number().min(0).max(1),
   /** Days sales outstanding: drives accounts receivable. */
   dsoDays: z.number().min(0),
-  /** Days payables outstanding: drives accounts payable. */
+  /** Days payables outstanding: drives accounts payable on purchases (direct costs). */
   dpoDays: z.number().min(0),
   initialCash: z.number().finite(),
+  /** Cash level the business should never go below (alerts in the cash monitor). */
+  minCashBuffer: z.number().min(0),
+  /** Whether central costs are spread over business units in their P&L. */
+  allocation: z.enum(["none", "revenue_share"]),
 });
 export type ModelConfig = z.infer<typeof ModelConfigSchema>;
 
-export const BusinessBriefSchema = z.object({
-  name: z.string(),
-  description: z.string(),
-});
+export const BusinessBriefSchema = z.object({ name: z.string(), description: z.string() });
 export type BusinessBrief = z.infer<typeof BusinessBriefSchema>;
+
+/** A business unit / cost center. Exactly one is central (HQ / shared costs). */
+export const BusinessUnitSchema = z.object({ id: Id, name: Name, central: z.boolean() });
+export type BusinessUnit = z.infer<typeof BusinessUnitSchema>;
+
+/* -------------------------------- Revenue -------------------------------- */
 
 export const RevenueDriverTypeSchema = z.enum(["unit_price_volume", "recurring_mrr", "monthly_direct"]);
 export type RevenueDriverType = z.infer<typeof RevenueDriverTypeSchema>;
 
-/** A revenue stream. Which rules are used depends on `type`. */
+export const OfferingSchema = z.enum(["product", "service"]);
+export type Offering = z.infer<typeof OfferingSchema>;
+
+export const DirectCostKindSchema = z.enum(["per_unit", "percent_of_revenue", "labor", "fixed_monthly"]);
+/** per_unit: amount per unit/session (product cost, handling, consumables) · percent_of_revenue:
+ *  decimal share (commission, card fees) · labor: minutes per unit × hourly rate (technician
+ *  time) · fixed_monthly: amount per month (device maintenance, licences for this driver). */
+export type DirectCostKind = z.infer<typeof DirectCostKindSchema>;
+
+export const DirectCostSchema = z.object({
+  id: Id,
+  name: Name,
+  kind: DirectCostKindSchema,
+  /** per_unit: amount · percent_of_revenue: decimal · labor: hourly rate · fixed_monthly: amount. */
+  rule: RuleSchema,
+  /** labor only: minutes of staff time per unit sold / session delivered. */
+  minutesPerUnit: z.number().min(0),
+});
+export type DirectCost = z.infer<typeof DirectCostSchema>;
+
 export const RevenueDriverSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
+  id: Id,
+  name: Name,
   enabled: z.boolean(),
+  unitId: Id,
+  offering: OfferingSchema,
   type: RevenueDriverTypeSchema,
-  /** unit_price_volume: price per unit · recurring_mrr: revenue per customer per month. */
+  /** unit_price_volume: price per unit/session · recurring_mrr: fee per customer per month. */
   price: RuleSchema,
-  /** unit_price_volume: units per month · recurring_mrr: active customers. */
+  /** unit_price_volume: units/sessions per month · recurring_mrr: active customers. */
   volume: RuleSchema,
   /** monthly_direct: revenue per month. */
   amount: RuleSchema,
+  directCosts: z.array(DirectCostSchema),
 });
 export type RevenueDriver = z.infer<typeof RevenueDriverSchema>;
+
+/* --------------------------- Costs, payroll, assets --------------------------- */
 
 export const CostCategorySchema = z.enum(["cogs", "opex_rnd", "opex_sm", "opex_ga"]);
 export type CostCategory = z.infer<typeof CostCategorySchema>;
 
-export const CostDriverTypeSchema = z.enum(["fixed_monthly", "percent_of_revenue", "per_unit_sold"]);
+export const CostDriverTypeSchema = z.enum(["fixed_monthly", "percent_of_revenue"]);
 export type CostDriverType = z.infer<typeof CostDriverTypeSchema>;
 
+/** A general (indirect) cost in a cost center: rent, marketing, software, utilities… */
 export const CostDriverSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
+  id: Id,
+  name: Name,
   enabled: z.boolean(),
+  unitId: Id,
   category: CostCategorySchema,
   type: CostDriverTypeSchema,
-  /** fixed_monthly: amount per month · percent_of_revenue: DECIMAL share (0.4 = 40%) ·
-   *  per_unit_sold: cost per unit. */
+  /** fixed_monthly: amount per month · percent_of_revenue: decimal share. */
   rule: RuleSchema,
-  /** Revenue streams this cost follows (percent / per-unit types). Empty = all streams. */
-  linkedStreamIds: z.array(z.string()),
+  /** percent_of_revenue: share of its own unit's revenue, or of the whole company's. */
+  revenueScope: z.enum(["unit", "company"]),
 });
 export type CostDriver = z.infer<typeof CostDriverSchema>;
 
-export const CapexItemSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
+/** A payroll line: a role with a headcount plan. */
+export const PayrollRoleSchema = z.object({
+  id: Id,
+  title: Name,
   enabled: z.boolean(),
-  purchaseMonth: MonthIndex,
-  amount: z.number().min(0),
-  usefulLifeMonths: z.number().int().min(1),
+  unitId: Id,
+  category: CostCategorySchema,
+  /** People in this role each month (use phases with new levels for hiring steps). */
+  headcount: RuleSchema,
+  /** Gross monthly salary per person at the plan start. */
+  monthlySalary: z.number().min(0),
+  /** Raise each plan anniversary, in percent. */
+  annualRaisePct: z.number().min(-100),
+  /** Employer social charges and benefits on top of salary, in percent. */
+  employerCostPct: z.number().min(0),
 });
-export type CapexItem = z.infer<typeof CapexItemSchema>;
+export type PayrollRole = z.infer<typeof PayrollRoleSchema>;
+
+export const DepreciationMethodSchema = z.enum(["straight_line", "declining_balance"]);
+export type DepreciationMethod = z.infer<typeof DepreciationMethodSchema>;
+
+/** An entry in the asset register (CapEx). */
+export const AssetSchema = z.object({
+  id: Id,
+  name: Name,
+  enabled: z.boolean(),
+  unitId: Id,
+  category: z.string(),
+  purchaseMonth: MonthIndex,
+  cost: z.number().min(0),
+  usefulLifeMonths: z.number().int().min(1),
+  method: DepreciationMethodSchema,
+  /** declining_balance: annual rate in percent of remaining book value (e.g. 40). */
+  decliningRatePct: z.number().min(0).max(100),
+  /** Value left at the end of its life. */
+  salvageValue: z.number().min(0),
+});
+export type Asset = z.infer<typeof AssetSchema>;
 
 export const DebtItemSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
+  id: Id,
+  name: Name,
   enabled: z.boolean(),
   principal: z.number().min(0),
   /** Annual interest rate as a decimal (0.08 = 8%). */
@@ -132,23 +157,16 @@ export const DebtItemSchema = z.object({
 });
 export type DebtItem = z.infer<typeof DebtItemSchema>;
 
-/* -------------------------------- Scenarios -------------------------------- */
+/* ------------------------------ Scenarios & cash ------------------------------ */
 
-/** Adjustments a scenario applies on top of the base-case rules. All zero = base case. */
 export const ScenarioLeversSchema = z.object({
-  /** Revenue level change in % (applied to every stream's starting values). */
   revenueLevelPct: z.number().min(-100),
-  /** Relative change to all revenue growth rates in % (-30 = growth 30% slower). */
   growthChangePct: z.number().min(-100),
-  /** Change to variable costs (% of revenue, per unit) in %. */
   variableCostChangePct: z.number().min(-100),
-  /** Change to fixed costs in %. */
+  /** Fixed costs and payroll. */
   fixedCostChangePct: z.number().min(-100),
-  /** Months that revenue streams launching after Month 1 are delayed. */
   launchDelayMonths: z.number().int().min(0).max(24),
-  /** Extra days customers take to pay (added to DSO). */
   dsoChangeDays: z.number(),
-  /** Change to CapEx spend in %. */
   capexChangePct: z.number().min(-100),
 });
 export type ScenarioLevers = z.infer<typeof ScenarioLeversSchema>;
@@ -156,47 +174,35 @@ export type ScenarioLevers = z.infer<typeof ScenarioLeversSchema>;
 export const ScenarioIdSchema = z.enum(["base", "worst", "best"]);
 export type ScenarioId = z.infer<typeof ScenarioIdSchema>;
 
+/** Lines of the direct-method cash flow, used for both plan and actuals. */
+export const CashLineSchema = z.enum([
+  "receipts", "otherInflows", "directCosts", "payroll", "operatingExpenses", "interest", "tax", "capex",
+  "loanDrawdowns", "loanRepayments",
+]);
+export type CashLine = z.infer<typeof CashLineSchema>;
+
+/** What actually happened in one month (amounts as positive numbers). */
+export const CashActualSchema = z.object({
+  month: MonthIndex,
+  values: z.partialRecord(CashLineSchema, z.number().finite()),
+  /** Bank balance at month end, if known (overrides the computed closing cash). */
+  closingCash: z.number().finite().nullable(),
+});
+export type CashActual = z.infer<typeof CashActualSchema>;
+
 export const ModelStateSchema = z.object({
+  version: z.literal(MODEL_VERSION),
   business: BusinessBriefSchema,
   config: ModelConfigSchema,
+  businessUnits: z.array(BusinessUnitSchema).min(1),
   revenueDrivers: z.array(RevenueDriverSchema),
   costDrivers: z.array(CostDriverSchema),
-  capexItems: z.array(CapexItemSchema),
+  payroll: z.array(PayrollRoleSchema),
+  assets: z.array(AssetSchema),
   debtItems: z.array(DebtItemSchema),
   scenarios: z.object({ worst: ScenarioLeversSchema, best: ScenarioLeversSchema }),
+  cashActuals: z.array(CashActualSchema),
 });
 export type ModelState = z.infer<typeof ModelStateSchema>;
-
-/* ------------------------- Resolved (engine) inputs ------------------------ */
-
-/** Rules evaluated into monthly arrays: what the 3-statement engine consumes. */
-export interface ResolvedRevenue {
-  id: string;
-  name: string;
-  enabled: boolean;
-  type: RevenueDriverType;
-  pricePerUnit: MonthlySeries;
-  volume: MonthlySeries;
-  monthlyAmount: MonthlySeries;
-}
-
-export interface ResolvedCost {
-  id: string;
-  name: string;
-  enabled: boolean;
-  category: CostCategory;
-  type: CostDriverType;
-  monthlyInputs: MonthlySeries;
-  linkedStreamIds: string[];
-}
-
-export interface ResolvedModel {
-  config: ModelConfig;
-  months: number;
-  revenueDrivers: ResolvedRevenue[];
-  costDrivers: ResolvedCost[];
-  capexItems: CapexItem[];
-  debtItems: DebtItem[];
-}
 
 export const horizonMonths = (config: Pick<ModelConfig, "horizonYears">) => config.horizonYears * 12;

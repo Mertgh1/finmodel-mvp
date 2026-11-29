@@ -1,127 +1,112 @@
 import { flatRule, growthRule, zeroRule } from "@/engine/rules";
-import { ModelStateSchema, type ModelState, type Rule } from "@/types/model";
+import { MODEL_VERSION, ModelStateSchema, type DirectCost, type ModelState, type Rule } from "@/types/model";
 
 /*
- * Sample model: a hybrid e-commerce + flagship-store brand, expressed entirely as rules.
- * Each input says where it starts and how it grows; the engine produces the months.
+ * Sample model: a lifestyle brand with an online shop and a flagship store (two business
+ * units plus a central HQ), product and service drivers with their direct costs, a payroll
+ * plan, an asset register and a loan. Everything is a rule the user can open and change.
  */
 
-/** Months are 0-indexed from config.startDate (2027-01 → month 0). */
-const STORE_OPEN_MONTH = 3;
+const STORE_OPEN = 3; // Month 4
 
-/** Flagship store: opens at $54k/month, ramps +7%/month for its first year, then +0.5%/month. */
-const storeRamp: Rule = {
-  ...flatRule(54_000, STORE_OPEN_MONTH),
+const cost = (id: string, name: string, kind: DirectCost["kind"], rule: Rule, minutesPerUnit = 0): DirectCost =>
+  ({ id, name, kind, rule, minutesPerUnit });
+
+/** Flagship store: opens at $54k/month, +7%/month in its first year, then +0.5%/month, seasonal. */
+const storeSales: Rule = {
+  ...flatRule(54_000, STORE_OPEN),
   phases: [
-    { fromMonth: STORE_OPEN_MONTH, growthPct: 7, basis: "monthly", resetValue: null },
-    { fromMonth: STORE_OPEN_MONTH + 12, growthPct: 0.5, basis: "monthly", resetValue: null },
+    { fromMonth: STORE_OPEN, growthPct: 7, basis: "monthly", resetValue: null },
+    { fromMonth: STORE_OPEN + 12, growthPct: 0.5, basis: "monthly", resetValue: null },
   ],
-  // Retail seasonality: quiet January, holiday peak in November–December.
   seasonality: [0.85, 0.9, 1, 1, 1, 0.95, 0.95, 1, 1, 1.05, 1.2, 1.4],
 };
 
-/** Digital marketing: $25k, +3%/month for 18 months, then held flat. */
-const marketing: Rule = {
-  ...flatRule(25_000),
-  phases: [
-    { fromMonth: 0, growthPct: 3, basis: "monthly", resetValue: null },
-    { fromMonth: 18, growthPct: 0, basis: "monthly", resetValue: null },
-  ],
+/** Store associates: 4 at opening, 6 from Month 16 (a hiring step). */
+const associates: Rule = {
+  ...flatRule(4, STORE_OPEN - 1),
+  phases: [{ fromMonth: STORE_OPEN + 12, growthPct: 0, basis: "monthly", resetValue: 6 }],
 };
 
 const seed: ModelState = {
+  version: MODEL_VERSION,
   business: {
     name: "Northwind Goods",
-    description:
-      "Direct-to-consumer lifestyle brand selling online, opening a flagship store in its fourth month.",
+    description: "Direct-to-consumer lifestyle brand selling online, opening a flagship store with styling services in its fourth month.",
   },
   config: {
-    startDate: "2027-01",
-    currency: "USD",
-    horizonYears: 3,
-    corporateTaxRate: 0.25,
-    dsoDays: 5, // mostly card payments
-    dpoDays: 30,
-    initialCash: 500_000,
+    startDate: "2027-01", currency: "USD", horizonYears: 3, corporateTaxRate: 0.25, dsoDays: 5, dpoDays: 30,
+    initialCash: 650_000, minCashBuffer: 100_000, allocation: "revenue_share",
   },
-
+  businessUnits: [
+    { id: "bu-online", name: "Online shop", central: false },
+    { id: "bu-store", name: "Flagship store", central: false },
+    { id: "bu-hq", name: "Central / HQ", central: true },
+  ],
   revenueDrivers: [
     {
-      id: "rev-online",
-      name: "Online Direct Sales",
-      enabled: true,
-      type: "unit_price_volume",
-      price: growthRule(65, 5, "annual_step"), // price list rises 5% each year
-      volume: growthRule(900, 5, "monthly"), // orders +5%/month
-      amount: zeroRule(),
+      id: "rev-online", name: "Online product sales", enabled: true, unitId: "bu-online", offering: "product", type: "unit_price_volume",
+      price: growthRule(65, 5, "annual_step"), volume: growthRule(900, 5, "monthly"), amount: zeroRule(),
+      directCosts: [
+        cost("dc-online-product", "Product cost", "per_unit", growthRule(24, 3, "annual_step")),
+        cost("dc-online-fulfil", "Fulfilment & shipping", "per_unit", growthRule(7.5, 3, "annual_step")),
+        cost("dc-online-fees", "Payment fees", "percent_of_revenue", flatRule(0.029)),
+      ],
     },
     {
-      id: "rev-flagship",
-      name: "Flagship Store Revenue",
-      enabled: true,
-      type: "monthly_direct",
-      price: zeroRule(),
-      volume: zeroRule(),
-      amount: storeRamp,
+      id: "rev-store", name: "Store product sales", enabled: true, unitId: "bu-store", offering: "product", type: "monthly_direct",
+      price: zeroRule(), volume: zeroRule(), amount: storeSales,
+      directCosts: [
+        cost("dc-store-goods", "Cost of goods", "percent_of_revenue", flatRule(0.42, STORE_OPEN)),
+        cost("dc-store-fees", "Card fees", "percent_of_revenue", flatRule(0.02, STORE_OPEN)),
+      ],
     },
     {
-      id: "rev-membership",
-      name: "Members Club Subscription",
-      enabled: false, // scenario toggle: off in the base case
-      type: "recurring_mrr",
-      price: flatRule(12, 6), // $12 per member per month
-      volume: growthRule(150, 8, "monthly", 6), // members from Month 7, +8%/month
-      amount: zeroRule(),
+      id: "rev-styling", name: "Styling sessions", enabled: true, unitId: "bu-store", offering: "service", type: "unit_price_volume",
+      price: growthRule(90, 5, "annual_step", STORE_OPEN), volume: growthRule(120, 4, "monthly", STORE_OPEN), amount: zeroRule(),
+      directCosts: [
+        cost("dc-styling-time", "Stylist time", "labor", growthRule(32, 4, "annual_step", STORE_OPEN), 60),
+        cost("dc-styling-supplies", "Consumables", "per_unit", flatRule(6, STORE_OPEN)),
+        cost("dc-styling-commission", "Stylist commission", "percent_of_revenue", flatRule(0.1, STORE_OPEN)),
+      ],
+    },
+    {
+      id: "rev-membership", name: "Members club", enabled: false, unitId: "bu-online", offering: "service", type: "recurring_mrr",
+      price: flatRule(12, 6), volume: growthRule(150, 8, "monthly", 6), amount: zeroRule(), directCosts: [],
     },
   ],
-
   costDrivers: [
     {
-      id: "cost-product-cogs", name: "Product COGS", enabled: true, category: "cogs",
-      type: "percent_of_revenue", rule: flatRule(0.42),
-      linkedStreamIds: ["rev-online", "rev-flagship"], // product sales only, not memberships
+      id: "cost-marketing", name: "Digital marketing", enabled: true, unitId: "bu-online", category: "opex_sm", type: "fixed_monthly",
+      rule: { ...flatRule(25_000), phases: [
+        { fromMonth: 0, growthPct: 3, basis: "monthly", resetValue: null },
+        { fromMonth: 18, growthPct: 0, basis: "monthly", resetValue: null },
+      ] }, revenueScope: "unit",
     },
-    {
-      id: "cost-fulfillment", name: "Fulfillment & Shipping", enabled: true, category: "cogs",
-      type: "per_unit_sold", rule: growthRule(7.5, 3, "annual_step"), linkedStreamIds: ["rev-online"],
-    },
-    {
-      id: "cost-digital-marketing", name: "Digital Marketing", enabled: true, category: "opex_sm",
-      type: "fixed_monthly", rule: marketing, linkedStreamIds: [],
-    },
-    {
-      id: "cost-store-rent", name: "Store Rent", enabled: true, category: "opex_ga",
-      type: "fixed_monthly", rule: growthRule(14_000, 4, "annual_step", 1), // lease from Month 2, +4%/year
-      linkedStreamIds: [],
-    },
-    {
-      id: "cost-store-payroll", name: "Store Payroll", enabled: true, category: "opex_sm",
-      type: "fixed_monthly", rule: growthRule(24_000, 5, "annual_step", STORE_OPEN_MONTH - 1), // yearly raises
-      linkedStreamIds: [],
-    },
-    {
-      id: "cost-ecom-platform", name: "E-commerce Platform & Product Dev", enabled: true, category: "opex_rnd",
-      type: "fixed_monthly", rule: flatRule(9_000), linkedStreamIds: [],
-    },
-    {
-      id: "cost-hq-ga", name: "HQ Salaries & Admin", enabled: true, category: "opex_ga",
-      type: "fixed_monthly", rule: growthRule(30_000, 8, "annual_step"), linkedStreamIds: [],
-    },
+    { id: "cost-platform", name: "E-commerce platform", enabled: true, unitId: "bu-online", category: "opex_rnd", type: "fixed_monthly", rule: flatRule(4_000), revenueScope: "unit" },
+    { id: "cost-store-rent", name: "Store rent", enabled: true, unitId: "bu-store", category: "opex_ga", type: "fixed_monthly", rule: growthRule(14_000, 4, "annual_step", 1), revenueScope: "unit" },
+    { id: "cost-store-utilities", name: "Store utilities", enabled: true, unitId: "bu-store", category: "opex_ga", type: "fixed_monthly", rule: growthRule(1_800, 3, "annual_step", STORE_OPEN), revenueScope: "unit" },
+    { id: "cost-hq-office", name: "HQ office & admin", enabled: true, unitId: "bu-hq", category: "opex_ga", type: "fixed_monthly", rule: growthRule(6_000, 3, "annual_step"), revenueScope: "unit" },
   ],
-
-  capexItems: [
-    { id: "capex-store-buildout", name: "Store Buildout", enabled: true, purchaseMonth: 1, amount: 240_000, usefulLifeMonths: 84 },
-    { id: "capex-pos-fixtures", name: "POS & Store Fixtures", enabled: true, purchaseMonth: 2, amount: 45_000, usefulLifeMonths: 36 },
+  payroll: [
+    { id: "pay-ceo", title: "Founder / CEO", enabled: true, unitId: "bu-hq", category: "opex_ga", headcount: flatRule(1), monthlySalary: 12_000, annualRaisePct: 0, employerCostPct: 12 },
+    { id: "pay-finance", title: "Finance & admin", enabled: true, unitId: "bu-hq", category: "opex_ga", headcount: flatRule(1, 2), monthlySalary: 6_500, annualRaisePct: 4, employerCostPct: 12 },
+    { id: "pay-dev", title: "Web developer", enabled: true, unitId: "bu-online", category: "opex_rnd", headcount: flatRule(1), monthlySalary: 8_000, annualRaisePct: 5, employerCostPct: 12 },
+    { id: "pay-associates", title: "Store associates", enabled: true, unitId: "bu-store", category: "opex_sm", headcount: associates, monthlySalary: 3_800, annualRaisePct: 4, employerCostPct: 15 },
   ],
-
+  assets: [
+    { id: "asset-fitout", name: "Store fit-out", enabled: true, unitId: "bu-store", category: "Leasehold improvements", purchaseMonth: 1, cost: 240_000, usefulLifeMonths: 84, method: "straight_line", decliningRatePct: 0, salvageValue: 0 },
+    { id: "asset-fixtures", name: "POS & fixtures", enabled: true, unitId: "bu-store", category: "Equipment", purchaseMonth: 2, cost: 45_000, usefulLifeMonths: 60, method: "declining_balance", decliningRatePct: 40, salvageValue: 2_000 },
+    { id: "asset-laptops", name: "Laptops & IT", enabled: true, unitId: "bu-hq", category: "IT equipment", purchaseMonth: 0, cost: 12_000, usefulLifeMonths: 36, method: "straight_line", decliningRatePct: 0, salvageValue: 0 },
+  ],
   debtItems: [
-    { id: "debt-seed-term-loan", name: "Seed Term Loan", enabled: true, principal: 300_000, annualInterestRate: 0.09, startMonth: 0, termMonths: 36 },
+    { id: "debt-seed-term-loan", name: "Seed term loan", enabled: true, principal: 300_000, annualInterestRate: 0.09, startMonth: 0, termMonths: 36 },
   ],
-
   scenarios: {
     worst: { revenueLevelPct: -15, growthChangePct: -30, variableCostChangePct: 10, fixedCostChangePct: 5, launchDelayMonths: 3, dsoChangeDays: 15, capexChangePct: 10 },
     best: { revenueLevelPct: 10, growthChangePct: 20, variableCostChangePct: -5, fixedCostChangePct: -3, launchDelayMonths: 0, dsoChangeDays: 0, capexChangePct: 0 },
   },
+  cashActuals: [],
 };
 
 /** Validated at module load so a bad seed fails fast rather than in the engine. */

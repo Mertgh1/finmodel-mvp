@@ -1,10 +1,11 @@
 import { FIRST_MONTH_COL, lastMonthCol, SHEETS } from "../cellRegistry";
 import { subtitle, type ExportContext } from "../context";
 import { blank, formula, line, rowTotal, section, type CellSpec, type Row, type SheetPlan } from "../layout";
-import { CONFIG_KEYS } from "./assumptionsSheet";
+import { assetKey } from "./assetsSheet";
+import { debtKey } from "./debtSheet";
+import { CONFIG_KEYS, configRef } from "./inputsSheet";
 import { balanceKey } from "./balanceSheetSheet";
 import { incomeKey } from "./incomeStatementSheet";
-import { scheduleKey } from "./schedulesSheet";
 
 const S = SHEETS.cashflow;
 
@@ -22,6 +23,8 @@ export const cashFlowKey = {
   netChange: "cf.netChange",
   beginningCash: "cf.beginningCash",
   endingCash: "cf.endingCash",
+  buffer: "cf.buffer",
+  headroom: "cf.headroom",
 };
 
 /** Indirect method. Outflows are negative so each section is a straight SUM. */
@@ -50,15 +53,15 @@ export function cashFlowSheet(ctx: ExportContext): SheetPlan {
       { indent: 0, emphasis: "subtotal" }),
     blank(),
     section("INVESTING ACTIVITIES"),
-    flow(K.capex, "− CapEx Additions", cf.capexAdditions,
-      (m) => formula(`-${ref(scheduleKey.totalAdditions, m)}`, cf.capexAdditions[m])),
+    flow(K.capex, "− Asset purchases (CapEx)", cf.capexAdditions,
+      (m) => formula(`-${ref(assetKey.totalAdditions, m)}`, cf.capexAdditions[m])),
     flow(K.investing, "Investing Cash Flow", cf.investingCashFlow, sumRange(K.capex, K.capex, cf.investingCashFlow),
       { indent: 0, emphasis: "subtotal" }),
     blank(),
     section("FINANCING ACTIVITIES"),
-    flow(K.drawdowns, "+ Debt Drawdowns", cf.debtDrawdowns, (m) => formula(ref(scheduleKey.totalDrawdowns, m), cf.debtDrawdowns[m])),
+    flow(K.drawdowns, "+ Debt Drawdowns", cf.debtDrawdowns, (m) => formula(ref(debtKey.total("drawdowns"), m), cf.debtDrawdowns[m])),
     flow(K.repayments, "− Debt Principal Repayments", cf.debtRepayments,
-      (m) => formula(`-${ref(scheduleKey.totalRepayments, m)}`, cf.debtRepayments[m])),
+      (m) => formula(`-${ref(debtKey.total("repayments"), m)}`, cf.debtRepayments[m])),
     flow(K.financing, "Financing Cash Flow", cf.financingCashFlow, sumRange(K.drawdowns, K.repayments, cf.financingCashFlow),
       { indent: 0, emphasis: "subtotal" }),
     blank(),
@@ -68,14 +71,22 @@ export function cashFlowSheet(ctx: ExportContext): SheetPlan {
     line({
       key: K.beginningCash, label: "Beginning Cash", fmt: "currency",
       basis: (r) => formula(`${FIRST_MONTH_COL}${r}`, cf.beginningCash[0]),
-      month: (m) => formula(m === 0 ? reg.scalar(CONFIG_KEYS.initialCash, S) : ref(K.endingCash, m - 1), cf.beginningCash[m]),
+      month: (m) => formula(m === 0 ? configRef(ctx, CONFIG_KEYS.initialCash, S) : ref(K.endingCash, m - 1), cf.beginningCash[m]),
     }),
     line({
       key: K.endingCash, label: "Ending Cash", fmt: "currency", emphasis: "major",
       basis: (r) => formula(`${lastMonthCol(cf.endingCash.length)}${r}`, cf.endingCash[cf.endingCash.length - 1]),
       month: (m) => formula(`${ref(K.beginningCash, m)}+${ref(K.netChange, m)}`, cf.endingCash[m]),
     }),
+    blank(),
+    section("CASH MONITOR"),
+    line({ key: K.buffer, label: "Minimum cash buffer", fmt: "currency", indent: 1,
+      month: (m) => formula(configRef(ctx, CONFIG_KEYS.minCash, S), ctx.state.config.minCashBuffer) }),
+    line({ key: K.headroom, label: "Headroom above buffer (red = below)", fmt: "currency", indent: 1, warnNegative: true,
+      basis: (r) => formula(`MIN(${FIRST_MONTH_COL}${r}:${lastMonthCol(cf.endingCash.length)}${r})`,
+        Math.min(...cf.endingCash.map((c) => c - ctx.state.config.minCashBuffer))),
+      month: (m) => formula(`${ref(K.endingCash, m)}-${ref(K.buffer, m)}`, cf.endingCash[m] - ctx.state.config.minCashBuffer) }),
   ];
 
-  return { name: S, title: "Cash Flow Statement (Indirect Method)", subtitle: subtitle(ctx.state), layout: "monthly", headers: ["3-Year Total"], rows };
+  return { name: S, title: "Cash flow statement — monthly (indirect method)", subtitle: subtitle(ctx.state), layout: "monthly", headers: [`${ctx.months / 12}-year total`], rows };
 }

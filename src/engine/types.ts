@@ -2,6 +2,7 @@ import type { MonthlySeries, ResolvedModel } from "@/types/model";
 import type { CapexSchedule } from "./capexSchedule";
 import type { CostSchedule } from "./costSchedule";
 import type { DebtSchedule } from "./debtSchedule";
+import type { PayrollSchedule } from "./payrollSchedule";
 import type { RevenueSchedule } from "./revenueSchedule";
 
 /**
@@ -80,6 +81,7 @@ export interface CalculatedModel {
   schedules: {
     revenue: RevenueSchedule;
     costs: CostSchedule;
+    payroll: PayrollSchedule;
     capex: CapexSchedule;
     debt: DebtSchedule;
   };

@@ -13,9 +13,14 @@ export function summarizeState(state: ModelState): StateSummary {
     corporateTaxRate: config.corporateTaxRate,
     dsoDays: config.dsoDays,
     dpoDays: config.dpoDays,
-    revenueDrivers: state.revenueDrivers.map(({ id, name, enabled, type }) => ({ id, name, enabled, type })),
-    costDrivers: state.costDrivers.map(({ id, name, enabled, category, type }) => ({ id, name, enabled, category, type })),
-    capexItems: state.capexItems.map(({ id, name, enabled }) => ({ id, name, enabled })),
+    businessUnits: state.businessUnits,
+    revenueDrivers: state.revenueDrivers.map((d) => ({
+      id: d.id, name: d.name, enabled: d.enabled, unitId: d.unitId, offering: d.offering, type: d.type,
+      directCosts: d.directCosts.map((c) => `${c.name} (${c.kind})`),
+    })),
+    costDrivers: state.costDrivers.map(({ id, name, enabled, unitId, category, type }) => ({ id, name, enabled, unitId, category, type })),
+    payroll: state.payroll.map(({ id, title, enabled, unitId, category }) => ({ id, name: title, enabled, unitId, category })),
+    assets: state.assets.map(({ id, name, enabled, unitId }) => ({ id, name, enabled, unitId })),
     debtItems: state.debtItems.map(({ id, name, enabled }) => ({ id, name, enabled })),
   };
 }

@@ -27,7 +27,7 @@ describe("applyScenario", () => {
   it("delays only streams that launch after Month 1", () => {
     const s = calculateModel(applyScenario(base, { ...NEUTRAL_LEVERS, launchDelayMonths: 3 }));
     const online = (c: typeof s) => c.schedules.revenue.byDriver.find((l) => l.id === "rev-online")!.revenue;
-    const store = (c: typeof s) => c.schedules.revenue.byDriver.find((l) => l.id === "rev-flagship")!.revenue;
+    const store = (c: typeof s) => c.schedules.revenue.byDriver.find((l) => l.id === "rev-store")!.revenue;
     expect(online(s)).toEqual(online(baseCalc));
     expect(store(baseCalc)[3]).toBeGreaterThan(0);
     expect(store(s)[3]).toBe(0);

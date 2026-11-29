@@ -52,16 +52,27 @@ export function applyScenario(state: ModelState, levers: ScenarioLevers): ModelS
     ...state,
     config: { ...state.config, dsoDays: Math.max(0, state.config.dsoDays + levers.dsoChangeDays) },
     revenueDrivers: state.revenueDrivers.map((d) => {
-      // Streams that launch after Month 1 can slip; volume/amount carry demand changes.
+      // Drivers that launch after Month 1 can slip; volume/amount carry demand changes.
       const delay = firstMonth(d) > 0 ? levers.launchDelayMonths : 0;
       const demand = (r: Rule) => delayRule(scaleGrowth(scaleRule(r, level), growth), delay);
-      return { ...d, price: delayRule(d.price, delay), volume: demand(d.volume), amount: demand(d.amount) };
+      return {
+        ...d,
+        price: delayRule(d.price, delay),
+        volume: demand(d.volume),
+        amount: demand(d.amount),
+        // A driver's own costs move with it; fixed ones (maintenance) follow the fixed lever.
+        directCosts: d.directCosts.map((c) => ({
+          ...c,
+          rule: delayRule(scaleRule(c.rule, pct(c.kind === "fixed_monthly" ? levers.fixedCostChangePct : levers.variableCostChangePct)), delay),
+        })),
+      };
     }),
     costDrivers: state.costDrivers.map((c) => ({
       ...c,
       rule: scaleRule(c.rule, pct(c.type === "fixed_monthly" ? levers.fixedCostChangePct : levers.variableCostChangePct)),
     })),
-    capexItems: state.capexItems.map((c) => ({ ...c, amount: c.amount * pct(levers.capexChangePct) })),
+    payroll: state.payroll.map((p) => ({ ...p, monthlySalary: p.monthlySalary * pct(levers.fixedCostChangePct) })),
+    assets: state.assets.map((a) => ({ ...a, cost: a.cost * pct(levers.capexChangePct) })),
   };
 }
 

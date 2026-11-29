@@ -3,35 +3,17 @@ import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
 import { calculateModel } from "@/engine/calculateModel";
 import { computeModelDiff, type AuditLogEntry } from "@/engine/diffEngine";
 import { setOverride } from "@/engine/rules";
-import {
-  ModelStateSchema,
-  type CapexItem, type CostDriver, type DebtItem, type ModelState, type RevenueDriver, type Rule,
-} from "@/types/model";
-import { describeConfigUpdate, describeItemUpdate, describeScenarioUpdate, fieldLabel } from "./actionLabels";
-import { newCapexItem, newCostDriver, newDebtItem, newRevenueDriver } from "./factories";
+import { ModelStateSchema, type ModelState } from "@/types/model";
+import { describeConfigUpdate, describeScenarioUpdate } from "./actionLabels";
+import * as A from "./itemActions";
 import { describeProposal, mergeProposal } from "./proposal";
-import type { ModelStore, Patch, RuleTarget } from "./storeTypes";
+import type { ModelStore } from "./storeTypes";
 
-export type { ModelStore, RuleTarget } from "./storeTypes";
+export type { Collection, ItemTypes, ModelStore, RuleTarget } from "./storeTypes";
+export { ruleAt } from "./itemActions";
 
 const HISTORY_LIMIT = 100;
 const AUDIT_LIMIT = 200;
-
-interface Items {
-  revenueDrivers: RevenueDriver;
-  costDrivers: CostDriver;
-  capexItems: CapexItem;
-  debtItems: DebtItem;
-}
-type Collection = keyof Items;
-const itemsOf = <C extends Collection>(s: ModelState, c: C) => s[c] as unknown as Items[C][];
-
-/** Current rule at a target (undefined if the item is gone). */
-export function ruleAt(state: ModelState, t: RuleTarget): Rule | undefined {
-  return t.kind === "revenue"
-    ? state.revenueDrivers.find((d) => d.id === t.id)?.[t.field]
-    : state.costDrivers.find((d) => d.id === t.id)?.rule;
-}
 
 export const useModelStore = create<ModelStore>()((set, get) => {
   /**
@@ -63,26 +45,7 @@ export const useModelStore = create<ModelStore>()((set, get) => {
     });
     return true;
   };
-
-  const nameOf = (c: Collection, id: string) =>
-    itemsOf(get().state, c).find((i) => i.id === id)?.name ?? "item";
-  const exists = (c: Collection, id: string) => itemsOf(get().state, c).some((i) => i.id === id);
-
-  const add = <C extends Collection>(c: C, item: Items[C]) =>
-    commit(`Added ${item.name}`, (s) => ({ ...s, [c]: [...itemsOf(s, c), item] }));
-
-  const update = <C extends Collection>(c: C, id: string, patch: Patch<Items[C]>, label?: string) => {
-    if (!exists(c, id)) return;
-    commit(label ?? describeItemUpdate(nameOf(c, id), patch), (s) => ({
-      ...s,
-      [c]: itemsOf(s, c).map((i) => (i.id === id ? { ...i, ...patch } : i)),
-    }));
-  };
-
-  const remove = (c: Collection, id: string) => {
-    if (!exists(c, id)) return;
-    commit(`Removed ${nameOf(c, id)}`, (s) => ({ ...s, [c]: itemsOf(s, c).filter((i) => i.id !== id) }));
-  };
+  const apply = (change: A.Change) => (change ? commit(change.label, change.recipe) : false);
 
   return {
     state: DEFAULT_MODEL_STATE,
@@ -94,63 +57,54 @@ export const useModelStore = create<ModelStore>()((set, get) => {
     lastError: null,
 
     updateConfig: (patch) =>
-      commit(describeConfigUpdate(patch, patch.currency ?? get().state.config.currency), (s) => ({
-        ...s,
-        config: { ...s.config, ...patch },
-      })),
+      commit(describeConfigUpdate(patch, patch.currency ?? get().state.config.currency), (s) => ({ ...s, config: { ...s.config, ...patch } })),
+    updateBusiness: (patch) => commit("Updated business brief", (s) => ({ ...s, business: { ...s.business, ...patch } })),
 
-    addRevenueDriver: (type) => add("revenueDrivers", newRevenueDriver(type)),
-    updateRevenueDriver: (id, patch, label) => update("revenueDrivers", id, patch, label),
-    removeRevenueDriver: (id) => remove("revenueDrivers", id),
+    addItem: (c, item) => void apply(A.addItem(c, item)),
+    updateItem: (c, id, patch, label) => void apply(A.updateItem(get().state, c, id, patch, label)),
+    removeItem: (c, id) => void apply(A.removeItem(get().state, c, id)),
+    duplicateItem: (c, id) => void apply(A.duplicateItem(get().state, c, id)),
 
-    addCostDriver: (category) => add("costDrivers", newCostDriver(category)),
-    updateCostDriver: (id, patch, label) => update("costDrivers", id, patch, label),
-    removeCostDriver: (id) => remove("costDrivers", id),
-
-    addCapexItem: () => add("capexItems", newCapexItem()),
-    updateCapexItem: (id, patch, label) => update("capexItems", id, patch, label),
-    removeCapexItem: (id) => remove("capexItems", id),
-
-    addDebtItem: () => add("debtItems", newDebtItem()),
-    updateDebtItem: (id, patch, label) => update("debtItems", id, patch, label),
-    removeDebtItem: (id) => remove("debtItems", id),
-
-    updateBusiness: (patch) =>
-      commit("Updated business brief", (s) => ({ ...s, business: { ...s.business, ...patch } })),
-
-    updateRule: (target, rule, label) => {
-      const name = nameOf(target.kind === "revenue" ? "revenueDrivers" : "costDrivers", target.id);
-      const text = label ?? (target.kind === "revenue" ? `Updated ${name} ${fieldLabel(target.field)} rule` : `Updated ${name} rule`);
-      if (target.kind === "revenue") update("revenueDrivers", target.id, { [target.field]: rule }, text);
-      else update("costDrivers", target.id, { rule }, text);
+    addDirectCost: (driverId, cost) => {
+      const d = get().state.revenueDrivers.find((x) => x.id === driverId);
+      if (d) get().updateItem("revenueDrivers", driverId, { directCosts: [...d.directCosts, cost] }, `Added ${cost.name} to ${d.name}`);
+    },
+    updateDirectCost: (driverId, costId, patch, label) => {
+      const d = get().state.revenueDrivers.find((x) => x.id === driverId);
+      const c = d?.directCosts.find((x) => x.id === costId);
+      if (!d || !c) return;
+      get().updateItem("revenueDrivers", driverId, {
+        directCosts: d.directCosts.map((x) => (x.id === costId ? { ...x, ...patch } : x)),
+      }, label ?? `Updated ${d.name}: ${c.name}`);
+    },
+    removeDirectCost: (driverId, costId) => {
+      const d = get().state.revenueDrivers.find((x) => x.id === driverId);
+      const c = d?.directCosts.find((x) => x.id === costId);
+      if (d && c) get().updateItem("revenueDrivers", driverId, { directCosts: d.directCosts.filter((x) => x.id !== costId) }, `Removed ${c.name} from ${d.name}`);
     },
 
+    updateRule: (target, rule, label) => void apply(A.updateRule(get().state, target, rule, label)),
     setCellOverride: (target, month, value) => {
-      const rule = ruleAt(get().state, target);
+      const rule = A.ruleAt(get().state, target);
       if (!rule) return;
-      const name = nameOf(target.kind === "revenue" ? "revenueDrivers" : "costDrivers", target.id);
+      const name = A.ruleTargetName(get().state, target);
       const label = value === null ? `Cleared manual value for ${name} in M${month + 1}` : `Set ${name} M${month + 1} manually`;
       get().updateRule(target, setOverride(rule, month, value), label);
     },
 
+    setCashActual: (month, line, value) => void apply(A.setCashActual(get().state, month, line, value)),
+    setActualClosingCash: (month, value) => void apply(A.setCashActual(get().state, month, "closing", value)),
+
     updateScenario: (id, patch) =>
-      commit(describeScenarioUpdate(id, patch), (s) => ({
-        ...s,
-        scenarios: { ...s.scenarios, [id]: { ...s.scenarios[id], ...patch } },
-      })),
-
-    loadModel: (state, label, filledGaps) =>
-      commit(label, () => state, filledGaps?.length ? { filledGaps } : {}),
-
+      commit(describeScenarioUpdate(id, patch), (s) => ({ ...s, scenarios: { ...s.scenarios, [id]: { ...s.scenarios[id], ...patch } } })),
+    loadModel: (state, label, filledGaps) => commit(label, () => state, filledGaps?.length ? { filledGaps } : {}),
     applyCopilotChanges: (proposal) => {
       const label = describeProposal(get().state, proposal);
       const filledGaps = proposal.filledGaps.length ? proposal.filledGaps : undefined;
       return commit(label, (s) => mergeProposal(s, proposal), { filledGaps });
     },
-
     attachAuditNote: (entryId, note) =>
       set((cur) => ({ auditLog: cur.auditLog.map((e) => (e.id === entryId ? { ...e, note } : e)) })),
-
     restoreModel: (state) =>
       set({ state, calculated: calculateModel(state), auditLog: [], lastChangedMetrics: [], history: [], historyLabels: [], lastError: null }),
 
@@ -171,7 +125,6 @@ export const useModelStore = create<ModelStore>()((set, get) => {
         lastError: null,
       });
     },
-
     resetToDefault: () => commit("Reset to default model", () => structuredClone(DEFAULT_MODEL_STATE)),
   };
 });

@@ -1,7 +1,8 @@
 import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
 import { flatRule, growthRule, zeroRule } from "@/engine/rules";
-import { ModelStateSchema, type CostDriver, type ModelState, type RevenueDriver, type Rule } from "@/types/model";
-import { SEASON_PRESETS, type SetupAnswers, type StreamAnswer } from "./answers";
+import { MODEL_VERSION, ModelStateSchema, type ModelState, type RevenueDriver, type Rule } from "@/types/model";
+import { CENTRAL_UNIT, type DirectCostAnswer, type RoleAnswer, type SetupAnswers, type StreamAnswer } from "./answers";
+import { SEASON_PRESETS } from "./defaults";
 
 /**
  * Guided-setup answers → a complete rule-based model. Pure: no I/O, no randomness.
@@ -10,70 +11,66 @@ import { SEASON_PRESETS, type SetupAnswers, type StreamAnswer } from "./answers"
 
 const withSeason = (rule: Rule, s: StreamAnswer): Rule => ({ ...rule, seasonality: SEASON_PRESETS[s.season].values });
 
-function streamToDriver(s: StreamAnswer): RevenueDriver {
-  const base = { id: s.id, name: s.name.trim(), enabled: true };
-  const volumeRule = withSeason(growthRule(s.startVolume, s.growthPct, s.growthBasis, s.startMonth), s);
-  const priceRule = growthRule(s.price, s.priceRaisePct, "annual_step", s.startMonth);
-  switch (s.kind) {
-    case "units":
-      return { ...base, type: "unit_price_volume", price: priceRule, volume: volumeRule, amount: zeroRule() };
-    case "subscription":
-      return { ...base, type: "recurring_mrr", price: priceRule, volume: volumeRule, amount: zeroRule() };
-    case "monthly":
-      return {
-        ...base, type: "monthly_direct", price: zeroRule(), volume: zeroRule(),
-        amount: withSeason(growthRule(s.startAmount, s.growthPct, s.growthBasis, s.startMonth), s),
-      };
-  }
-}
-
-/** The direct cost of a stream, tied to that stream only. */
-function directCost(s: StreamAnswer): CostDriver | null {
-  if (s.directCost === "none" || s.directCostValue === 0) return null;
-  // A per-unit cost needs units: monthly streams fall back to a share of revenue.
-  const perUnit = s.directCost === "per_unit" && s.kind !== "monthly";
+function directCost(c: DirectCostAnswer, s: StreamAnswer) {
+  const value = c.kind === "percent_of_revenue" ? c.value / 100 : c.value;
   return {
-    id: `${s.id}-cogs`,
-    name: `${s.name.trim()} direct costs`,
-    enabled: true,
-    category: "cogs",
-    type: perUnit ? "per_unit_sold" : "percent_of_revenue",
-    rule: flatRule(perUnit ? s.directCostValue : s.directCostValue / 100, s.startMonth),
-    linkedStreamIds: [s.id],
+    id: c.id, name: c.name.trim(), kind: c.kind,
+    rule: growthRule(value, c.raisePct, "annual_step", s.startMonth),
+    minutesPerUnit: c.kind === "labor" ? c.minutes : 0,
   };
 }
 
-export function buildModelFromAnswers(a: SetupAnswers): ModelState {
-  const streams = a.streams.map(streamToDriver);
-  const directCosts = a.streams.map(directCost).filter((c): c is CostDriver => c !== null);
-  const operating: CostDriver[] = a.costs.filter((c) => c.include && c.amount > 0).map((c) => ({
-    id: c.id,
-    name: c.name.trim(),
-    enabled: true,
-    category: c.category,
-    type: c.kind === "percent" ? "percent_of_revenue" : "fixed_monthly",
-    rule: c.kind === "percent"
-      ? flatRule(c.amount / 100, c.startMonth)
-      : growthRule(c.amount, c.raisePct, "annual_step", c.startMonth),
-    linkedStreamIds: [],
-  }));
+function streamToDriver(s: StreamAnswer): RevenueDriver {
+  // Monthly-amount drivers have no units: unit-based costs cannot apply to them.
+  const costs = s.directCosts.filter((c) => s.kind !== "monthly" || c.kind === "percent_of_revenue" || c.kind === "fixed_monthly");
+  const base = { id: s.id, name: s.name.trim(), enabled: true, unitId: s.unitId, offering: s.offering, directCosts: costs.map((c) => directCost(c, s)) };
+  const volume = withSeason(growthRule(s.startVolume, s.growthPct, s.growthBasis, s.startMonth), s);
+  const price = growthRule(s.price, s.priceRaisePct, "annual_step", s.startMonth);
+  switch (s.kind) {
+    case "units":
+      return { ...base, type: "unit_price_volume", price, volume, amount: zeroRule() };
+    case "subscription":
+      return { ...base, type: "recurring_mrr", price, volume, amount: zeroRule() };
+    case "monthly":
+      return { ...base, type: "monthly_direct", price: zeroRule(), volume: zeroRule(),
+        amount: withSeason(growthRule(s.startAmount, s.growthPct, s.growthBasis, s.startMonth), s) };
+  }
+}
 
+function headcount(r: RoleAnswer): Rule {
+  const rule = flatRule(r.headcount, r.startMonth);
+  return r.laterHeadcount === null || r.laterMonth <= r.startMonth ? rule
+    : { ...rule, phases: [{ fromMonth: r.laterMonth, growthPct: 0, basis: "monthly", resetValue: r.laterHeadcount }] };
+}
+
+export function buildModelFromAnswers(a: SetupAnswers): ModelState {
   return ModelStateSchema.parse({
+    version: MODEL_VERSION,
     business: { name: a.businessName.trim(), description: a.description.trim() },
     config: {
-      startDate: a.startDate,
-      currency: a.currency,
-      horizonYears: a.horizonYears,
-      corporateTaxRate: a.taxPct / 100,
-      dsoDays: a.dsoDays,
-      dpoDays: a.dpoDays,
-      initialCash: a.initialCash,
+      startDate: a.startDate, currency: a.currency, horizonYears: a.horizonYears, corporateTaxRate: a.taxPct / 100,
+      dsoDays: a.dsoDays, dpoDays: a.dpoDays, initialCash: a.initialCash, minCashBuffer: a.minCashBuffer,
+      allocation: a.units.length > 1 ? "revenue_share" : "none",
     },
-    revenueDrivers: streams,
-    costDrivers: [...directCosts, ...operating],
-    capexItems: a.capex.filter((c) => c.amount > 0).map((c) => ({
-      id: c.id, name: c.name.trim(), enabled: true, purchaseMonth: c.month, amount: c.amount,
-      usefulLifeMonths: Math.max(1, Math.round(c.lifeYears * 12)),
+    businessUnits: [
+      ...a.units.map((u) => ({ id: u.id, name: u.name.trim(), central: false })),
+      { ...CENTRAL_UNIT, central: true },
+    ],
+    revenueDrivers: a.streams.map(streamToDriver),
+    costDrivers: a.costs.filter((c) => c.include && c.amount > 0).map((c) => ({
+      id: c.id, name: c.name.trim(), enabled: true, unitId: c.unitId, category: c.category,
+      type: c.kind === "percent" ? "percent_of_revenue" : "fixed_monthly",
+      rule: c.kind === "percent" ? flatRule(c.amount / 100, c.startMonth) : growthRule(c.amount, c.raisePct, "annual_step", c.startMonth),
+      revenueScope: "unit",
+    })),
+    payroll: a.roles.filter((r) => r.headcount > 0 || (r.laterHeadcount ?? 0) > 0).map((r) => ({
+      id: r.id, title: r.title.trim(), enabled: true, unitId: r.unitId, category: r.category, headcount: headcount(r),
+      monthlySalary: r.monthlySalary, annualRaisePct: r.raisePct, employerCostPct: r.employerPct,
+    })),
+    assets: a.assets.filter((x) => x.cost > 0).map((x) => ({
+      id: x.id, name: x.name.trim(), enabled: true, unitId: x.unitId, category: x.category.trim() || "Equipment",
+      purchaseMonth: x.month, cost: x.cost, usefulLifeMonths: Math.max(1, Math.round(x.lifeYears * 12)), method: x.method,
+      decliningRatePct: x.method === "declining_balance" ? x.ratePct : 0, salvageValue: Math.min(x.salvage, x.cost),
     })),
     debtItems: a.loans.filter((l) => l.amount > 0).map((l) => ({
       id: l.id, name: l.name.trim(), enabled: true, principal: l.amount, annualInterestRate: l.ratePct / 100,
@@ -81,11 +78,11 @@ export function buildModelFromAnswers(a: SetupAnswers): ModelState {
     })),
     // Standard downside / upside tests; tuned on the Scenarios page.
     scenarios: structuredClone(DEFAULT_MODEL_STATE.scenarios),
+    cashActuals: [],
   });
 }
 
-/** An empty model carrying only the brief and settings (the starting point for an AI draft). */
+/** An empty model carrying only the brief, settings and units (the starting point for an AI draft). */
 export function emptyModelFromAnswers(a: SetupAnswers): ModelState {
-  return buildModelFromAnswers({ ...a, streams: [], costs: [], capex: [], loans: [] });
+  return buildModelFromAnswers({ ...a, streams: [], costs: [], roles: [], assets: [], loans: [] });
 }
-

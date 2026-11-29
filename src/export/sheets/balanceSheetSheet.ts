@@ -2,10 +2,12 @@ import { negate } from "@/engine/series";
 import { SHEETS } from "../cellRegistry";
 import { subtitle, type ExportContext } from "../context";
 import { blank, formula, line, roundCents, section, type Row, type SheetPlan } from "../layout";
-import { CONFIG_KEYS } from "./assumptionsSheet";
+import { assetKey } from "./assetsSheet";
+import { costKey } from "./costsSheet";
+import { debtKey } from "./debtSheet";
+import { CONFIG_KEYS, configRef } from "./inputsSheet";
 import { cashFlowKey } from "./cashFlowSheet";
 import { incomeKey } from "./incomeStatementSheet";
-import { scheduleKey } from "./schedulesSheet";
 
 const S = SHEETS.balance;
 
@@ -39,24 +41,24 @@ export function balanceSheetSheet(ctx: ExportContext): SheetPlan {
     line({ key: K.cash, label: "Cash", indent: 1, fmt: "currency", basis: () => ({ text: "Ending cash on Cash_Flow" }),
       month: link(cashFlowKey.endingCash, bs.cash) }),
     line({ key: K.ar, label: "Accounts Receivable", indent: 1, fmt: "currency", basis: () => ({ text: "Revenue × DSO / 30" }),
-      month: (m) => formula(`${ref(incomeKey.totalRevenue, m)}*(${reg.scalar(CONFIG_KEYS.dso, S)}/30)`, bs.accountsReceivable[m]) }),
-    line({ key: K.grossPPE, label: "Gross PP&E", indent: 2, fmt: "currency", month: link(scheduleKey.grossPPE, bs.grossPPE) }),
+      month: (m) => formula(`${ref(incomeKey.totalRevenue, m)}*(${configRef(ctx, CONFIG_KEYS.dso, S)}/30)`, bs.accountsReceivable[m]) }),
+    line({ key: K.grossPPE, label: "Gross fixed assets", indent: 2, fmt: "currency", month: link(assetKey.grossPPE, bs.grossPPE) }),
     line({ key: K.accumulated, label: "Less: Accumulated Depreciation", indent: 2, fmt: "currency",
-      month: (m) => formula(`-${ref(scheduleKey.accumulatedDepreciation, m)}`, negate(bs.accumulatedDepreciation)[m]) }),
-    line({ key: K.netPPE, label: "Net PP&E", indent: 1, fmt: "currency", month: link(scheduleKey.netPPE, bs.netPPE) }),
+      month: (m) => formula(`-${ref(assetKey.accumulated, m)}`, negate(bs.accumulatedDepreciation)[m]) }),
+    line({ key: K.netPPE, label: "Net fixed assets", indent: 1, fmt: "currency", month: link(assetKey.netPPE, bs.netPPE) }),
     line({ key: K.totalAssets, label: "Total Assets", fmt: "currency", emphasis: "major",
       month: (m) => formula(`SUM(${ref(K.cash, m)},${ref(K.ar, m)},${ref(K.netPPE, m)})`, bs.totalAssets[m]) }),
     blank(),
     section("LIABILITIES"),
-    line({ key: K.ap, label: "Accounts Payable", indent: 1, fmt: "currency", basis: () => ({ text: "COGS × DPO / 30" }),
-      month: (m) => formula(`${ref(incomeKey.cogs, m)}*(${reg.scalar(CONFIG_KEYS.dpo, S)}/30)`, bs.accountsPayable[m]) }),
-    line({ key: K.debt, label: "Debt Principal", indent: 1, fmt: "currency", month: link(scheduleKey.totalEndingDebt, bs.debtPrincipal) }),
+    line({ key: K.ap, label: "Accounts Payable", indent: 1, fmt: "currency", basis: () => ({ text: "Purchases × DPO / 30" }),
+      month: (m) => formula(`${ref(costKey.purchases, m)}*(${configRef(ctx, CONFIG_KEYS.dpo, S)}/30)`, bs.accountsPayable[m]) }),
+    line({ key: K.debt, label: "Loans outstanding", indent: 1, fmt: "currency", month: link(debtKey.total("ending"), bs.debtPrincipal) }),
     line({ key: K.totalLiabilities, label: "Total Liabilities", fmt: "currency", emphasis: "subtotal",
       month: (m) => formula(`SUM(${ref(K.ap, m)}:${ref(K.debt, m)})`, bs.totalLiabilities[m]) }),
     blank(),
     section("EQUITY"),
     line({ key: K.paidInCapital, label: "Paid-In Capital", indent: 1, fmt: "currency", basis: () => ({ text: "= Initial cash" }),
-      month: (m) => formula(reg.scalar(CONFIG_KEYS.initialCash, S), bs.paidInCapital[m]) }),
+      month: (m) => formula(configRef(ctx, CONFIG_KEYS.initialCash, S), bs.paidInCapital[m]) }),
     line({ key: K.retainedEarnings, label: "Retained Earnings", indent: 1, fmt: "currency", basis: () => ({ text: "Prior RE + Net Income" }),
       month: (m) => formula(
         m === 0 ? ref(incomeKey.netIncome, 0) : `${ref(K.retainedEarnings, m - 1)}+${ref(incomeKey.netIncome, m)}`,
@@ -67,10 +69,10 @@ export function balanceSheetSheet(ctx: ExportContext): SheetPlan {
     line({ key: K.totalLiabilitiesAndEquity, label: "Total Liabilities & Equity", fmt: "currency", emphasis: "major",
       month: (m) => formula(`${ref(K.totalLiabilities, m)}+${ref(K.totalEquity, m)}`, bs.totalLiabilitiesAndEquity[m]) }),
     blank(),
-    line({ key: K.balanceCheck, label: "Balance Check (Assets − L&E)", fmt: "currency2", italic: true, basis: () => ({ text: "Must be 0 every month" }),
+    line({ key: K.balanceCheck, label: "Balance check (assets − liabilities & equity)", fmt: "currency2", italic: true, check: true, basis: () => ({ text: "Must be 0 every month" }),
       // ROUND to cents so float noise (~1e-10) shows as "-" rather than (0.00).
       month: (m) => formula(`ROUND(${ref(K.totalAssets, m)}-${ref(K.totalLiabilitiesAndEquity, m)},2)`, check[m]) }),
   ];
 
-  return { name: S, title: "Balance Sheet", subtitle: subtitle(ctx.state), layout: "monthly", headers: ["Basis"], rows };
+  return { name: S, title: "Balance sheet — monthly", subtitle: subtitle(ctx.state), layout: "monthly", headers: ["Basis"], rows };
 }

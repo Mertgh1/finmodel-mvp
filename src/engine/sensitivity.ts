@@ -71,20 +71,34 @@ function tweaks(state: ModelState): Tweak[] {
       });
     }
   }
+  for (const d of state.revenueDrivers.filter((x) => x.enabled && x.directCosts.length > 0)) {
+    out.push({
+      key: `direct-${d.id}`, label: `${d.name}: direct costs`, step: "±10%",
+      apply: (s, k) => mapRevenue(s, d.id, (x) => ({
+        ...x, directCosts: x.directCosts.map((c) => ({ ...c, rule: scaleRule(c.rule, 1 + k * LEVEL) })),
+      })),
+    });
+  }
   for (const c of state.costDrivers.filter((x) => x.enabled)) {
     out.push({
       key: `cost-${c.id}`, label: c.name, step: "±10%",
       apply: (s, k) => ({ ...s, costDrivers: s.costDrivers.map((x) => (x.id === c.id ? { ...x, rule: scaleRule(x.rule, 1 + k * LEVEL) } : x)) }),
     });
   }
+  for (const p of state.payroll.filter((x) => x.enabled)) {
+    out.push({
+      key: `payroll-${p.id}`, label: `Payroll: ${p.title}`, step: "±10% salary",
+      apply: (s, k) => ({ ...s, payroll: s.payroll.map((x) => (x.id === p.id ? { ...x, monthlySalary: x.monthlySalary * (1 + k * LEVEL) } : x)) }),
+    });
+  }
   out.push({
     key: "dso", label: "Days customers take to pay", step: "±15 days",
     apply: (s, k) => ({ ...s, config: { ...s.config, dsoDays: Math.max(0, s.config.dsoDays + k * DSO_DAYS) } }),
   });
-  if (state.capexItems.some((c) => c.enabled && c.amount > 0)) {
+  if (state.assets.some((c) => c.enabled && c.cost > 0)) {
     out.push({
-      key: "capex", label: "All CapEx", step: "±20%",
-      apply: (s, k) => ({ ...s, capexItems: s.capexItems.map((c) => ({ ...c, amount: c.amount * (1 + k * CAPEX) })) }),
+      key: "capex", label: "All asset purchases (CapEx)", step: "±20%",
+      apply: (s, k) => ({ ...s, assets: s.assets.map((a) => ({ ...a, cost: a.cost * (1 + k * CAPEX) })) }),
     });
   }
   return out;

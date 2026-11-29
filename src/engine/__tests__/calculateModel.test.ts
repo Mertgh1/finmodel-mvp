@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
-import type { CapexItem, ModelState } from "@/types/model";
+import type { Asset, ModelState } from "@/types/model";
 
 const MODEL_MONTHS = 36; // the seed model is a 3-year horizon
 import { calculateModel } from "../calculateModel";
@@ -35,7 +35,7 @@ describe("calculateModel: balance sheet integrity", () => {
   });
 
   it("balances with no drivers, capex or debt (cash = paid-in capital)", () => {
-    const empty = withState((s) => ({ ...s, revenueDrivers: [], costDrivers: [], capexItems: [], debtItems: [] }));
+    const empty = withState((s) => ({ ...s, revenueDrivers: [], costDrivers: [], payroll: [], assets: [], debtItems: [] }));
     expectBalanced(empty);
     const model = calculateModel(empty);
     expect(model.balanceSheet.cash.every((c) => c === empty.config.initialCash)).toBe(true);
@@ -52,22 +52,18 @@ describe("calculateModel: balance sheet integrity", () => {
 });
 
 describe("calculateModel: CapEx", () => {
-  const item: CapexItem = {
-    id: "capex-test",
-    name: "Test Equipment",
-    enabled: true,
-    purchaseMonth: 5,
-    amount: 36_000,
-    usefulLifeMonths: 36,
+  const item: Asset = {
+    id: "capex-test", name: "Test Equipment", enabled: true, unitId: "bu-store", category: "Equipment",
+    purchaseMonth: 5, cost: 36_000, usefulLifeMonths: 36, method: "straight_line", decliningRatePct: 0, salvageValue: 0,
   };
-  const noCapex = withState((s) => ({ ...s, capexItems: [] }));
-  const withCapex = withState((s) => ({ ...s, capexItems: [item] }));
+  const noCapex = withState((s) => ({ ...s, assets: [] }));
+  const withCapex = withState((s) => ({ ...s, assets: [item] }));
   const base = calculateModel(noCapex);
   const model = calculateModel(withCapex);
 
   it("increases Gross PP&E by the purchase amount from the purchase month", () => {
     for (const m of months) {
-      const expected = m >= item.purchaseMonth ? item.amount : 0;
+      const expected = m >= item.purchaseMonth ? item.cost : 0;
       expect(model.balanceSheet.grossPPE[m] - base.balanceSheet.grossPPE[m]).toBeCloseTo(expected, 9);
     }
   });
@@ -75,20 +71,20 @@ describe("calculateModel: CapEx", () => {
   it("starts straight-line depreciation the month AFTER purchase", () => {
     const dep = model.incomeStatement.depreciationAndAmortization;
     for (const m of months) {
-      const expected = m > item.purchaseMonth ? item.amount / item.usefulLifeMonths : 0;
+      const expected = m > item.purchaseMonth ? item.cost / item.usefulLifeMonths : 0;
       expect(dep[m]).toBeCloseTo(expected, 9);
     }
     const last = MODEL_MONTHS - 1;
     const monthsDepreciated = last - item.purchaseMonth;
     expect(model.balanceSheet.accumulatedDepreciation[last]).toBeCloseTo(1_000 * monthsDepreciated, 9);
-    expect(model.balanceSheet.netPPE[last]).toBeCloseTo(item.amount - 1_000 * monthsDepreciated, 9);
+    expect(model.balanceSheet.netPPE[last]).toBeCloseTo(item.cost - 1_000 * monthsDepreciated, 9);
   });
 
   it("reduces Cash by the purchase amount in the purchase month", () => {
     const delta = (m: number) => model.balanceSheet.cash[m] - base.balanceSheet.cash[m];
     for (const m of months.filter((m) => m < item.purchaseMonth)) expect(delta(m)).toBeCloseTo(0, 9);
-    expect(delta(item.purchaseMonth)).toBeCloseTo(-item.amount, 9);
-    expect(model.cashFlow.capexAdditions[item.purchaseMonth]).toBe(-item.amount);
+    expect(delta(item.purchaseMonth)).toBeCloseTo(-item.cost, 9);
+    expect(model.cashFlow.capexAdditions[item.purchaseMonth]).toBe(-item.cost);
     // Later months recover at most the tax shield on depreciation, never the full outlay.
     for (const m of months.filter((m) => m >= item.purchaseMonth)) expect(delta(m)).toBeLessThan(0);
   });
@@ -96,7 +92,7 @@ describe("calculateModel: CapEx", () => {
   it("keeps the balance sheet balanced", () => expectBalanced(withCapex));
 
   it("ignores disabled CapEx items", () => {
-    const disabled = calculateModel(withState((s) => ({ ...s, capexItems: [{ ...item, enabled: false }] })));
+    const disabled = calculateModel(withState((s) => ({ ...s, assets: [{ ...item, enabled: false }] })));
     expect(disabled.balanceSheet.cash).toEqual(base.balanceSheet.cash);
   });
 });

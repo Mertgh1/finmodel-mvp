@@ -1,62 +1,62 @@
 import type { CostCategory, MonthlySeries, ResolvedCost } from "@/types/model";
-import { mul, sumAll, zeros } from "./series";
+import type { PayrollSchedule } from "./payrollSchedule";
 import type { RevenueSchedule } from "./revenueSchedule";
+import { mul, sumAll, zeros } from "./series";
 
 export interface CostLine {
   id: string;
   name: string;
   enabled: boolean;
+  unitId: string;
   category: CostCategory;
   cost: MonthlySeries;
 }
 
+/** Totals by category combine general costs and payroll. */
 export interface CostSchedule {
   byDriver: CostLine[];
+  /** Direct costs of revenue drivers + COGS-category general costs and payroll. */
   cogs: MonthlySeries;
+  /** COGS excluding payroll: the purchases that accounts payable is based on. */
+  purchases: MonthlySeries;
   opexRnd: MonthlySeries;
   opexSm: MonthlySeries;
   opexGa: MonthlySeries;
   totalOpex: MonthlySeries;
 }
 
-/**
- * The revenue (or units) a variable cost follows: the linked streams, or all streams when
- * no link is set. Links to streams that no longer exist are ignored.
- */
-export function costBase(driver: ResolvedCost, revenue: RevenueSchedule, months: number) {
-  const linked = new Set(driver.linkedStreamIds);
-  const lines = linked.size ? revenue.byDriver.filter((l) => linked.has(l.id)) : null;
-  return {
-    revenue: lines ? sumAll(lines.map((l) => l.revenue), months) : revenue.total,
-    units: lines ? sumAll(lines.map((l) => l.units), months) : revenue.unitsSold,
-  };
+/** Revenue a percent-of-revenue cost applies to: its own unit's, or the company's. */
+export function costRevenueBase(d: ResolvedCost, revenue: RevenueSchedule, months: number): MonthlySeries {
+  return d.revenueScope === "company"
+    ? revenue.total
+    : sumAll(revenue.byDriver.filter((l) => l.unitId === d.unitId).map((l) => l.revenue), months);
 }
 
-/** Cost for one driver. Disabled drivers produce zeros. */
-export function driverCost(driver: ResolvedCost, revenue: RevenueSchedule, months: number): MonthlySeries {
-  if (!driver.enabled) return zeros(months);
-  switch (driver.type) {
-    case "fixed_monthly":
-      return [...driver.monthlyInputs];
-    case "percent_of_revenue":
-      return mul(driver.monthlyInputs, costBase(driver, revenue, months).revenue);
-    case "per_unit_sold":
-      return mul(driver.monthlyInputs, costBase(driver, revenue, months).units);
-  }
+export function driverCost(d: ResolvedCost, revenue: RevenueSchedule, months: number): MonthlySeries {
+  if (!d.enabled) return zeros(months);
+  return d.type === "fixed_monthly" ? [...d.monthlyInputs] : mul(d.monthlyInputs, costRevenueBase(d, revenue, months));
 }
 
-export function buildCostSchedule(drivers: ResolvedCost[], revenue: RevenueSchedule, months: number): CostSchedule {
+export function buildCostSchedule(
+  drivers: ResolvedCost[], revenue: RevenueSchedule, payroll: PayrollSchedule, months: number,
+): CostSchedule {
   const byDriver: CostLine[] = drivers.map((d) => ({
-    id: d.id,
-    name: d.name,
-    enabled: d.enabled,
-    category: d.category,
-    cost: driverCost(d, revenue, months),
+    id: d.id, name: d.name, enabled: d.enabled, unitId: d.unitId, category: d.category, cost: driverCost(d, revenue, months),
   }));
-  const sumCategory = (c: CostCategory) => sumAll(byDriver.filter((l) => l.category === c).map((l) => l.cost), months);
+  const general = (c: CostCategory) => sumAll(byDriver.filter((l) => l.category === c).map((l) => l.cost), months);
+  const withPayroll = (c: CostCategory) => sumAll([general(c), payroll.byCategory[c]], months);
 
-  const opexRnd = sumCategory("opex_rnd");
-  const opexSm = sumCategory("opex_sm");
-  const opexGa = sumCategory("opex_ga");
-  return { byDriver, cogs: sumCategory("cogs"), opexRnd, opexSm, opexGa, totalOpex: sumAll([opexRnd, opexSm, opexGa], months) };
+  const opexRnd = withPayroll("opex_rnd");
+  const opexSm = withPayroll("opex_sm");
+  const opexGa = withPayroll("opex_ga");
+  const purchases = sumAll([revenue.directCosts, general("cogs")], months);
+  return {
+    byDriver,
+    cogs: sumAll([purchases, payroll.byCategory.cogs], months),
+    purchases,
+    opexRnd,
+    opexSm,
+    opexGa,
+    totalOpex: sumAll([opexRnd, opexSm, opexGa], months),
+  };
 }

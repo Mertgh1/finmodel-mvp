@@ -1,6 +1,6 @@
 import { zeroRule } from "@/engine/rules";
 import { newId } from "@/store/factories";
-import type { Rule } from "@/types/model";
+import type { BusinessUnit, Rule } from "@/types/model";
 import { CopilotProposalSchema, type AiProposal, type CopilotProposal, type StateSummary } from "./schemas";
 
 type Curve = AiProposal["revenueDrivers"][number]["volume"];
@@ -17,12 +17,7 @@ export function curveToRule(curve: Curve, scale = 1): Rule {
     startValue: (first.value ?? 0) * scale,
     phases: [
       ...(first.growthPct === 0 ? [] : [{ fromMonth: first.fromMonth, growthPct: first.growthPct, basis: first.basis, resetValue: null }]),
-      ...rest.map((s) => ({
-        fromMonth: s.fromMonth,
-        growthPct: s.growthPct,
-        basis: s.basis,
-        resetValue: s.value === null ? null : s.value * scale,
-      })),
+      ...rest.map((s) => ({ fromMonth: s.fromMonth, growthPct: s.growthPct, basis: s.basis, resetValue: s.value === null ? null : s.value * scale })),
     ],
     endMonth: null,
     seasonality: null,
@@ -34,58 +29,70 @@ export function curveToRule(curve: Curve, scale = 1): Rule {
 const resolveId = (targetId: string | null, existing: { id: string }[], prefix: string) =>
   targetId && existing.some((e) => e.id === targetId) ? targetId : newId(prefix);
 
+/** A decimal share that came back as a whole percent (55 instead of 0.55)? */
+const looksLikePercent = (curve: Curve) => curve.some((s) => (s.value ?? 0) > 1);
+
 /**
  * Converts Claude's compact proposal into rule-based domain objects and validates them with
- * the model's Zod schemas (month ranges, non-negative amounts). Throws a ZodError if anything
- * is out of range. Obvious unit slips (50 instead of 0.5 for a percentage) are corrected and
- * disclosed in `filledGaps`.
+ * the model's Zod schemas. Throws a ZodError if anything is out of range. Business units are
+ * matched by name (new names create units). Obvious unit slips (55 instead of 0.55 for a
+ * percentage, 9 instead of 0.09 for an interest rate) are corrected and disclosed.
  */
 export function aiProposalToDomain(ai: AiProposal, model: StateSummary): CopilotProposal {
   const notes: string[] = [];
+  const units: BusinessUnit[] = [...model.businessUnits];
+  const created: BusinessUnit[] = [];
+  const mainUnit = (units.find((u) => !u.central) ?? units[0])?.id;
+  const unitId = (name: string): string => {
+    const n = name.trim();
+    if (!n) return mainUnit ?? unitId("Main business");
+    const hit = units.find((u) => u.name.toLowerCase() === n.toLowerCase());
+    if (hit) return hit.id;
+    const unit = { id: newId("bu"), name: n, central: false };
+    units.push(unit);
+    created.push(unit);
+    return unit.id;
+  };
+  const share = (name: string, curve: Curve) => {
+    if (!looksLikePercent(curve)) return curveToRule(curve);
+    notes.push(`Read "${name}" as a percentage (e.g. ${curve[0]?.value} → ${curve[0]?.value}%).`);
+    return curveToRule(curve, 0.01);
+  };
 
-  const revenueDrivers = ai.revenueDrivers.map((d) => ({
-    id: resolveId(d.targetId, model.revenueDrivers, "rev"),
-    name: d.name,
-    enabled: true,
-    type: d.type,
-    price: d.type === "monthly_direct" ? zeroRule() : curveToRule(d.pricePerUnit),
-    volume: d.type === "monthly_direct" ? zeroRule() : curveToRule(d.volume),
-    amount: d.type === "monthly_direct" ? curveToRule(d.monthlyAmount) : zeroRule(),
-  }));
-
-  // Links may name a stream by id (existing) or by name (new or existing).
-  const streams = [
-    ...model.revenueDrivers.map((s) => ({ id: s.id, name: s.name })),
-    ...revenueDrivers.map((s) => ({ id: s.id, name: s.name })),
-  ];
-  const linkIds = (refs: string[]) => [
-    ...new Set(refs.flatMap((ref) => {
-      const hit = streams.find((s) => s.id === ref || s.name.toLowerCase() === ref.toLowerCase());
-      return hit ? [hit.id] : [];
-    })),
-  ];
-
-  const costDrivers = ai.costDrivers.map((d) => {
-    const percentSlip = d.type === "percent_of_revenue" && d.monthlyInputs.some((s) => (s.value ?? 0) > 1);
-    if (percentSlip) notes.push(`Read "${d.name}" inputs as percentages of revenue (e.g. ${d.monthlyInputs[0]?.value} → ${d.monthlyInputs[0]?.value}%).`);
+  const revenueDrivers = ai.revenueDrivers.map((d) => {
+    const direct = d.type === "monthly_direct";
     return {
-      id: resolveId(d.targetId, model.costDrivers, "cost"),
-      name: d.name,
-      enabled: true,
-      category: d.category,
-      type: d.type,
-      rule: curveToRule(d.monthlyInputs, percentSlip ? 0.01 : 1),
-      linkedStreamIds: d.type === "fixed_monthly" ? [] : linkIds(d.linkedTo),
+      id: resolveId(d.targetId, model.revenueDrivers, "rev"),
+      name: d.name, enabled: true, unitId: unitId(d.unitName), offering: d.offering, type: d.type,
+      price: direct ? zeroRule() : curveToRule(d.pricePerUnit),
+      volume: direct ? zeroRule() : curveToRule(d.volume),
+      amount: direct ? curveToRule(d.monthlyAmount) : zeroRule(),
+      directCosts: d.directCosts.map((c) => ({
+        id: newId("dc"), name: c.name, kind: c.kind,
+        rule: c.kind === "percent_of_revenue" ? share(`${d.name}: ${c.name}`, c.curve) : curveToRule(c.curve),
+        minutesPerUnit: c.kind === "labor" ? c.minutesPerUnit : 0,
+      })),
     };
   });
 
-  const capexItems = ai.capexItems.map((c) => ({
-    id: resolveId(c.targetId, model.capexItems, "capex"),
-    name: c.name,
-    enabled: true,
-    purchaseMonth: c.purchaseMonth,
-    amount: c.amount,
-    usefulLifeMonths: c.usefulLifeMonths,
+  const costDrivers = ai.costDrivers.map((c) => ({
+    id: resolveId(c.targetId, model.costDrivers, "cost"),
+    name: c.name, enabled: true, unitId: unitId(c.unitName), category: c.category, type: c.type,
+    rule: c.type === "percent_of_revenue" ? share(c.name, c.monthlyInputs) : curveToRule(c.monthlyInputs),
+    revenueScope: c.revenueScope,
+  }));
+
+  const payroll = ai.payroll.map((p) => ({
+    id: resolveId(p.targetId, model.payroll, "pay"),
+    title: p.title, enabled: true, unitId: unitId(p.unitName), category: p.category,
+    headcount: curveToRule(p.headcount), monthlySalary: p.monthlySalary, annualRaisePct: p.annualRaisePct, employerCostPct: p.employerCostPct,
+  }));
+
+  const assets = ai.assets.map((a) => ({
+    id: resolveId(a.targetId, model.assets, "asset"),
+    name: a.name, enabled: true, unitId: unitId(a.unitName), category: a.category || "Equipment",
+    purchaseMonth: a.purchaseMonth, cost: a.cost, usefulLifeMonths: a.usefulLifeMonths, method: a.method,
+    decliningRatePct: a.method === "declining_balance" ? a.decliningRatePct : 0, salvageValue: a.salvageValue,
   }));
 
   const debtItems = ai.debtItems.map((d) => {
@@ -96,20 +103,13 @@ export function aiProposalToDomain(ai: AiProposal, model: StateSummary): Copilot
     }
     return {
       id: resolveId(d.targetId, model.debtItems, "debt"),
-      name: d.name,
-      enabled: true,
-      principal: d.principal,
-      annualInterestRate: rate,
-      startMonth: d.startMonth,
-      termMonths: d.termMonths,
+      name: d.name, enabled: true, principal: d.principal, annualInterestRate: rate, startMonth: d.startMonth, termMonths: d.termMonths,
     };
   });
 
   return CopilotProposalSchema.parse({
-    revenueDrivers,
-    costDrivers,
-    capexItems,
-    debtItems,
+    businessUnits: created,
+    revenueDrivers, costDrivers, payroll, assets, debtItems,
     filledGaps: [...ai.filledGaps, ...notes],
     followUpQuestions: ai.followUpQuestions.slice(0, 5),
     summary: ai.summary,

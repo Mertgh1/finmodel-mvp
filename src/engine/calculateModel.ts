@@ -3,6 +3,7 @@ import { buildCapexSchedule } from "./capexSchedule";
 import { buildCostSchedule } from "./costSchedule";
 import { buildDebtSchedule } from "./debtSchedule";
 import { resolveModel } from "./resolve";
+import { buildPayrollSchedule } from "./payrollSchedule";
 import { buildRevenueSchedule } from "./revenueSchedule";
 import { add, change, cumulative, fromFn, negate, ratio, scale, sub } from "./series";
 import {
@@ -35,13 +36,15 @@ export function calculateModel(state: ModelState): CalculatedModel {
   const inputs = resolveModel(state);
   const { config, months } = inputs;
   const revenue = buildRevenueSchedule(inputs.revenueDrivers, months);
-  const costs = buildCostSchedule(inputs.costDrivers, revenue, months);
-  const capex = buildCapexSchedule(inputs.capexItems, months);
+  const payroll = buildPayrollSchedule(inputs.payroll, months);
+  const costs = buildCostSchedule(inputs.costDrivers, revenue, payroll, months);
+  const capex = buildCapexSchedule(inputs.assets, months);
   const debt = buildDebtSchedule(inputs.debtItems, months);
 
   const incomeStatement = buildIncomeStatement(config, revenue, costs, capex, debt);
   const accountsReceivable = scale(revenue.total, config.dsoDays / DAYS_PER_MONTH);
-  const accountsPayable = scale(costs.cogs, config.dpoDays / DAYS_PER_MONTH);
+  // Payables arise on purchases (direct costs), not on payroll.
+  const accountsPayable = scale(costs.purchases, config.dpoDays / DAYS_PER_MONTH);
 
   const cashFlow = buildCashFlow(config, incomeStatement, accountsReceivable, accountsPayable, capex, debt);
   const balanceSheet = buildBalanceSheet(config, incomeStatement, cashFlow, accountsReceivable, accountsPayable, capex, debt);
@@ -52,7 +55,7 @@ export function calculateModel(state: ModelState): CalculatedModel {
     incomeStatement,
     balanceSheet,
     cashFlow,
-    schedules: { revenue, costs, capex, debt },
+    schedules: { revenue, costs, payroll, capex, debt },
   };
 }
 

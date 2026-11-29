@@ -8,11 +8,20 @@ import type { NumberFormat } from "./styles";
  * other in any direction (e.g. Balance_Sheet ↔ Cash_Flow) without ordering issues.
  */
 
-/** A formula with its cached result, a hardcoded input (blue), or plain text. */
-export type CellSpec =
-  | { formula: string; result: number | Date }
-  | { input: number | Date | string }
-  | { text: string };
+export type Result = number | Date | string;
+
+/** Per-cell extras: a number format that overrides the row's, and a dropdown list. */
+interface CellExtras {
+  fmt?: NumberFormat;
+  options?: string[];
+}
+
+/** A formula with its cached result, an input (blue; null = empty input cell), or plain text. */
+export type CellSpec = (
+  | { formula: string; result: Result }
+  | { input: number | Date | string | null }
+  | { text: string }
+) & CellExtras;
 
 export type Emphasis = "normal" | "subtotal" | "major";
 
@@ -26,26 +35,33 @@ export interface LineRow {
   italic?: boolean;
   /** Column B (basis / total / scalar input). Receives this row's number for self-references. */
   basis?: (row: number) => CellSpec | undefined;
-  /** Months C…AL (monthly layout). Omitted on scalar rows. */
+  /** Month columns (monthly layout). Omitted on scalar rows. */
   month?: (m: number) => CellSpec;
-  /** Columns B onward (annual layout). */
-  columns?: ((row: number) => CellSpec)[];
+  /** Columns B onward (annual / table layout). */
+  columns?: ((row: number) => CellSpec | undefined)[];
   /** Grey note written to the right of column B on scalar rows. */
   note?: string;
+  /** Green when the row's values are all ~0, red otherwise (balance checks). */
+  check?: boolean;
+  /** Negative values turn red (e.g. cash below the buffer). */
+  warnNegative?: boolean;
 }
 
 export type Row =
   | LineRow
   | { kind: "section"; label: string }
   | { kind: "subheader"; label: string; note?: string }
+  /** Column headings for the table below it (table layout). */
+  | { kind: "columns"; labels: string[] }
   | { kind: "blank" };
 
 export interface SheetPlan {
   name: SheetName;
   title: string;
   subtitle: string;
-  layout: "monthly" | "annual";
-  /** Monthly: [column B header]. Annual: headers for columns B onward. */
+  /** monthly: months across · annual: years across · table: free columns with their own headings. */
+  layout: "monthly" | "annual" | "table";
+  /** Monthly: [column B header]. Annual/table: headers for columns B onward. */
   headers: string[];
   /** Annual layout: row-4 cells (e.g. period-end dates) for columns B onward. */
   subHeader?: CellSpec[];
@@ -61,8 +77,8 @@ export function registerPlan(plan: SheetPlan, reg: CellRegistry): void {
 
 // ---- Cell helpers used by the sheet builders ----
 
-export const formula = (f: string, result: number | Date): CellSpec => ({ formula: f, result });
-export const input = (value: number | Date | string): CellSpec => ({ input: value });
+export const formula = (f: string, result: Result, extras: CellExtras = {}): CellSpec => ({ formula: f, result, ...extras });
+export const input = (value: number | Date | string | null, extras: CellExtras = {}): CellSpec => ({ input: value, ...extras });
 export const text = (value: string): CellSpec => ({ text: value });
 
 /** Column-B total of a monthly row: =SUM(C{r}:<last month>{r}). */
@@ -75,9 +91,14 @@ export const rowTotal =
 export const sumOf = (refs: string[], result: number): CellSpec =>
   formula(refs.length ? `SUM(${refs.join(",")})` : "0", result);
 
+/** "SUM(a,b)" / "a" / "0" as an expression to embed in a larger formula. */
+export const sumExpr = (refs: string[]): string =>
+  refs.length === 0 ? "0" : refs.length === 1 ? refs[0] : `SUM(${refs.join(",")})`;
+
 export const line = (spec: Omit<LineRow, "kind">): LineRow => ({ kind: "line", ...spec });
 export const section = (label: string): Row => ({ kind: "section", label });
 export const subheader = (label: string, note?: string): Row => ({ kind: "subheader", label, note });
+export const columnsRow = (labels: string[]): Row => ({ kind: "columns", labels });
 export const blank = (): Row => ({ kind: "blank" });
 
 /** Round to cents for diagnostic rows (balance checks), mirroring Excel's ROUND(x, 2); never -0. */

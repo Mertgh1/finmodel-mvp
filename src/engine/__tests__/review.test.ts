@@ -33,10 +33,12 @@ describe("reviewModel", () => {
 
   it("catches missing direct costs, people costs and flat rent", () => {
     const s = clone();
-    s.costDrivers = s.costDrivers.filter((c) => c.category !== "cogs" && !/payroll|salar/i.test(c.name));
+    s.revenueDrivers.forEach((d) => (d.directCosts = []));
+    s.payroll = [];
     s.costDrivers.find((c) => c.id === "cost-store-rent")!.rule = flatRule(14_000, 1);
     const found = ids(s);
-    expect(found).toEqual(expect.arrayContaining(["no-cogs-rev-online", "no-cogs-rev-flagship", "no-people", "rent-cost-store-rent"]));
+    expect(found).toEqual(expect.arrayContaining(["no-cogs-rev-online", "no-cogs-rev-store", "no-cogs-rev-styling", "no-people", "rent-cost-store-rent"]));
+    expect(review(s).find((f) => f.id === "no-cogs-rev-styling")!.suggestion).toMatch(/staff time/);
   });
 
   it("warns about very fast growth and flat prices on long horizons", () => {
@@ -59,7 +61,7 @@ describe("reviewModel", () => {
     const s = clone();
     s.config = { ...s.config, corporateTaxRate: 0, dsoDays: 0 };
     s.debtItems[0].termMonths = 60;
-    s.capexItems.push({ id: "late", name: "Year-4 Fit-out", enabled: true, purchaseMonth: 40, amount: 1000, usefulLifeMonths: 12 });
+    s.assets.push({ id: "late", name: "Year-4 Fit-out", enabled: true, unitId: "bu-store", category: "Equipment", purchaseMonth: 40, cost: 1000, usefulLifeMonths: 12, method: "straight_line", decliningRatePct: 0, salvageValue: 0 });
     expect(ids(s)).toEqual(expect.arrayContaining(["tax-zero", "dso-zero", "debt-left", "outside-horizon"]));
   });
 

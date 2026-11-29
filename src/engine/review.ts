@@ -95,16 +95,17 @@ export function reviewModel({ state, base, baseInsights: b, worstInsights: w, mo
   }
 
   // ---- Costs
-  const directFor = (id: string) => costs.some((c) => c.category === "cogs" && (c.linkedStreamIds.length === 0 || c.linkedStreamIds.includes(id)));
-  for (const d of streams.filter((x) => !directFor(x.id))) {
+  for (const d of streams.filter((x) => x.directCosts.length === 0)) {
     add({ id: `no-cogs-${d.id}`, severity: "warning", area: "Costs", title: `${d.name} has no direct costs`,
-      detail: "No cost of goods is tied to this stream, so every sale looks like pure profit.",
-      suggestion: "Add the materials, delivery, payment or service costs that come with each sale." });
+      detail: "No direct cost is attached to this driver, so every sale looks like pure profit.",
+      suggestion: d.offering === "service"
+        ? "Add the staff time per session, consumables, commission or device maintenance this service uses."
+        : "Add the product cost, handling, packaging, delivery or payment fees of each sale." });
   }
-  if (!fixed.some((c) => /salar|payroll|staff|team|wage|people|employee|hire/i.test(c.name))) {
+  if (!state.payroll.some((p) => p.enabled) && !fixed.some((c) => /salar|payroll|staff|team|wage|people|employee|hire/i.test(c.name))) {
     add({ id: "no-people", severity: "warning", area: "Costs", title: "No people costs",
-      detail: "There is no salary or payroll line. Even founder-run businesses usually need to pay someone.",
-      suggestion: "Add salaries (with yearly raises) or note who works unpaid and until when." });
+      detail: "The payroll is empty. Even founder-run businesses usually need to pay someone.",
+      suggestion: "Add the team on the Payroll page (with yearly raises), or note who works unpaid and until when." });
   }
   for (const c of fixed.filter((x) => /rent|lease/i.test(x.name) && !hasGrowth(x.rule))) {
     add({ id: `rent-${c.id}`, severity: "info", area: "Costs", title: `${c.name} never increases`,
@@ -137,7 +138,7 @@ export function reviewModel({ state, base, baseInsights: b, worstInsights: w, mo
       detail: "Repayments continue after the horizon.", suggestion: "Check the plan can keep paying, or refinance it in time." });
   }
   const late = [
-    ...state.capexItems.filter((c) => c.enabled && c.purchaseMonth >= months).map((c) => c.name),
+    ...state.assets.filter((c) => c.enabled && c.purchaseMonth >= months).map((c) => c.name),
     ...state.debtItems.filter((d) => d.enabled && d.startMonth >= months).map((d) => d.name),
   ];
   if (late.length) {

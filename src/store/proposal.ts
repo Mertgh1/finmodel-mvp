@@ -12,21 +12,29 @@ function upsert<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
 export function mergeProposal(state: ModelState, p: CopilotProposal): ModelState {
   return {
     ...state,
+    businessUnits: upsert(state.businessUnits, p.businessUnits),
     revenueDrivers: upsert(state.revenueDrivers, p.revenueDrivers),
     costDrivers: upsert(state.costDrivers, p.costDrivers),
-    capexItems: upsert(state.capexItems, p.capexItems),
+    payroll: upsert(state.payroll, p.payroll),
+    assets: upsert(state.assets, p.assets),
     debtItems: upsert(state.debtItems, p.debtItems),
   };
 }
 
-const allItems = (p: CopilotProposal) => [...p.revenueDrivers, ...p.costDrivers, ...p.capexItems, ...p.debtItems];
+const named = (p: CopilotProposal) => [
+  ...p.revenueDrivers.map((i) => ({ id: i.id, name: i.name })),
+  ...p.costDrivers.map((i) => ({ id: i.id, name: i.name })),
+  ...p.payroll.map((i) => ({ id: i.id, name: i.title })),
+  ...p.assets.map((i) => ({ id: i.id, name: i.name })),
+  ...p.debtItems.map((i) => ({ id: i.id, name: i.name })),
+];
 
 /** Which proposed items replace existing ones (by id) vs. are new. */
 export function classifyProposal(state: ModelState, p: CopilotProposal) {
-  const existing = new Set(
-    [...state.revenueDrivers, ...state.costDrivers, ...state.capexItems, ...state.debtItems].map((i) => i.id),
-  );
-  const items = allItems(p);
+  const existing = new Set([
+    ...state.revenueDrivers, ...state.costDrivers, ...state.payroll, ...state.assets, ...state.debtItems,
+  ].map((i) => i.id));
+  const items = named(p);
   return {
     added: items.filter((i) => !existing.has(i.id)).map((i) => i.name),
     updated: items.filter((i) => existing.has(i.id)).map((i) => i.name),

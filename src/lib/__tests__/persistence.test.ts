@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
-import { emptyAnswers } from "@/setup/answers";
+import { emptyAnswers } from "@/setup/defaults";
 import {
   clearLocal, loadLocalModel, loadLocalSetup, modelFromFileText, modelToFile, saveModelLocally, saveSetupLocally,
 } from "../persistence";

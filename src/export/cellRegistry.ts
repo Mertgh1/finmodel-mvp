@@ -8,24 +8,48 @@ import { MAX_MONTHS } from "@/types/model";
  */
 
 export const SHEETS = {
-  summary: "Executive_Summary",
-  assumptions: "Assumptions",
-  schedules: "CapEx_&_Debt_Schedules",
+  cover: "Cover",
+  dashboard: "Dashboard",
+  inputs: "Inputs",
+  overrides: "Overrides",
+  drivers: "Drivers",
+  revenue: "Revenue_COGS",
+  costs: "Costs_Payroll",
+  assets: "Fixed_Assets",
+  debt: "Debt_Schedule",
   income: "Income_Statement",
   balance: "Balance_Sheet",
   cashflow: "Cash_Flow",
+  directCash: "Cash_Flow_Direct",
+  units: "Unit_PnL",
+  annual: "Annual_Statements",
 } as const;
 export type SheetName = (typeof SHEETS)[keyof typeof SHEETS];
 
-/** Workbook tab order. */
+/** Workbook tab order: inputs → calculations → statements → summaries. */
 export const SHEET_ORDER: SheetName[] = [
-  SHEETS.summary,
-  SHEETS.assumptions,
-  SHEETS.schedules,
-  SHEETS.income,
-  SHEETS.balance,
-  SHEETS.cashflow,
+  SHEETS.cover, SHEETS.dashboard, SHEETS.annual, SHEETS.income, SHEETS.balance, SHEETS.cashflow, SHEETS.directCash,
+  SHEETS.units, SHEETS.revenue, SHEETS.costs, SHEETS.assets, SHEETS.debt, SHEETS.drivers, SHEETS.inputs, SHEETS.overrides,
 ];
+
+/** One-line description of each tab for the cover's contents list. */
+export const SHEET_PURPOSE: Record<SheetName, string> = {
+  [SHEETS.cover]: "This page",
+  [SHEETS.dashboard]: "Executive & investor KPIs by year",
+  [SHEETS.annual]: "Annual income statement, balance sheet and cash flow",
+  [SHEETS.income]: "Monthly income statement",
+  [SHEETS.balance]: "Monthly balance sheet with balance check",
+  [SHEETS.cashflow]: "Monthly cash flow (indirect) with minimum-cash test",
+  [SHEETS.directCash]: "Monthly cash in / cash out by category (direct method)",
+  [SHEETS.units]: "P&L by business unit with central-cost allocation",
+  [SHEETS.revenue]: "Revenue drivers, units and their direct costs",
+  [SHEETS.costs]: "Payroll by role and general costs by cost center",
+  [SHEETS.assets]: "Asset register depreciation (straight-line / declining balance)",
+  [SHEETS.debt]: "Loans: draws, repayments and interest on opening balances",
+  [SHEETS.drivers]: "Every growth rule evaluated month by month",
+  [SHEETS.inputs]: "All assumptions — change the blue cells",
+  [SHEETS.overrides]: "Type a value in any month to override a rule",
+};
 
 export const GRID = {
   labelCol: 0,

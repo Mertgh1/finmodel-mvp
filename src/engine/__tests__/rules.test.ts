@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
-import type { ModelState, Rule } from "@/types/model";
-import { calculateModel } from "../calculateModel";
+import type { Rule } from "@/types/model";
 import { evaluateRule, flatRule, growthRule, ruleContext, setOverride } from "../rules";
 
 const ctx = ruleContext("2027-01", 36);
@@ -66,35 +64,5 @@ describe("rules", () => {
 
   it("follows the horizon length", () => {
     expect(evaluateRule(flatRule(1), ruleContext("2027-01", 60))).toHaveLength(60);
-  });
-});
-
-describe("cost links", () => {
-  it("a percent cost linked to one stream follows only that stream's revenue", () => {
-    const s: ModelState = structuredClone(DEFAULT_MODEL_STATE);
-    s.costDrivers[0] = { ...s.costDrivers[0], linkedStreamIds: ["rev-flagship"], rule: flatRule(0.5) };
-    const calc = calculateModel(s);
-    const flagship = calc.schedules.revenue.byDriver.find((l) => l.id === "rev-flagship")!.revenue;
-    const cogs = calc.schedules.costs.byDriver[0].cost;
-    flagship.forEach((v, m) => expect(cogs[m]).toBeCloseTo(v * 0.5, 6));
-  });
-
-  it("unlinked percent costs follow total revenue; links to removed streams fall to zero", () => {
-    const s: ModelState = structuredClone(DEFAULT_MODEL_STATE);
-    s.costDrivers[0] = { ...s.costDrivers[0], linkedStreamIds: [] };
-    let calc = calculateModel(s);
-    calc.schedules.costs.byDriver[0].cost.forEach((v, m) =>
-      expect(v).toBeCloseTo(calc.incomeStatement.totalRevenue[m] * 0.42, 6));
-    s.costDrivers[0].linkedStreamIds = ["gone"];
-    calc = calculateModel(s);
-    expect(calc.schedules.costs.byDriver[0].cost.every((v) => v === 0)).toBe(true);
-  });
-
-  it("a per-unit cost counts only the linked streams' units", () => {
-    const calc = calculateModel(DEFAULT_MODEL_STATE);
-    const fulfil = calc.schedules.costs.byDriver.find((c) => c.id === "cost-fulfillment")!.cost;
-    const online = calc.inputs.revenueDrivers.find((d) => d.id === "rev-online")!;
-    const perUnit = calc.inputs.costDrivers.find((c) => c.id === "cost-fulfillment")!.monthlyInputs;
-    fulfil.forEach((v, m) => expect(v).toBeCloseTo(online.volume[m] * perUnit[m], 6));
   });
 });
