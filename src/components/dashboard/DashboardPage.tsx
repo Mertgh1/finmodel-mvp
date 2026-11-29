@@ -8,6 +8,7 @@ import { formatCurrencyCompact, formatMonthLabel, formatPercent } from "@/lib/fo
 import { cn } from "@/lib/utils";
 import { useModelStore } from "@/store/useModelStore";
 import { DriverTable, UnitBars, YearTable } from "./DashboardTables";
+import { useT } from "@/i18n/locale";
 
 function Hero({ label, value, sub, bad }: { label: string; value: string; sub: string; bad?: boolean }) {
   return (
@@ -21,43 +22,44 @@ function Hero({ label, value, sub, bad }: { label: string; value: string; sub: s
 
 /** Executive & investor view: headline numbers, trajectory, units and unit economics. */
 export function DashboardPage() {
+  const t = useT();
   const calc = useModelStore((s) => s.calculated);
   const state = useModelStore((s) => s.state);
   const d = useMemo(() => buildDashboard(calc), [calc]);
   const cur = state.config.currency;
   const money = (v: number) => formatCurrencyCompact(v, cur);
-  const month = (m: number | null) => (m === null ? "Not within the plan" : `M${m + 1} · ${formatMonthLabel(calc.months[m])}`);
+  const month = (m: number | null) => (m === null ? t("Not within the plan") : `M${m + 1} · ${formatMonthLabel(calc.months[m])}`);
   const last = d.years.at(-1)!;
   const is = calc.incomeStatement;
 
   return (
     <PageShell wide className="max-w-[1600px]">
       <div>
-        <p className="text-sm text-muted-foreground">{state.business.name || "Your business"} · {d.years.length}-year plan from {formatMonthLabel(calc.months[0])}</p>
+        <p className="text-sm text-muted-foreground">{state.business.name || t("Your business")} · {t("{n}-year plan from {m}", { n: d.years.length, m: formatMonthLabel(calc.months[0]) })}</p>
         {state.business.description && <p className="mt-1 max-w-3xl text-sm">{state.business.description}</p>}
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
-        <Hero label={`Revenue, year ${d.years.length}`} value={money(last.revenue)}
-          sub={d.revenueCagr === null ? `${money(d.totalRevenue)} over the plan` : `${formatPercent(d.revenueCagr)} CAGR · ${money(d.totalRevenue)} total`} />
-        <Hero label={`EBITDA, year ${d.years.length}`} value={money(last.ebitda)} bad={last.ebitda < 0} sub={`${formatPercent(last.ebitdaMargin)} margin`} />
-        <Hero label="EBITDA breakeven" value={d.ebitdaBreakevenMonth === null ? "—" : `M${d.ebitdaBreakevenMonth + 1}`} sub={month(d.ebitdaBreakevenMonth)}
+        <Hero label={t("Revenue, year {n}", { n: d.years.length })} value={money(last.revenue)}
+          sub={d.revenueCagr === null ? t("{r} over the plan", { r: money(d.totalRevenue) }) : t("{c} CAGR · {r} total", { c: formatPercent(d.revenueCagr), r: money(d.totalRevenue) })} />
+        <Hero label={t("EBITDA, year {n}", { n: d.years.length })} value={money(last.ebitda)} bad={last.ebitda < 0} sub={t("{m} margin", { m: formatPercent(last.ebitdaMargin) })} />
+        <Hero label={t("EBITDA breakeven")} value={d.ebitdaBreakevenMonth === null ? "—" : `M${d.ebitdaBreakevenMonth + 1}`} sub={month(d.ebitdaBreakevenMonth)}
           bad={d.ebitdaBreakevenMonth === null} />
-        <Hero label="Cash-flow positive" value={d.cashBreakevenMonth === null ? "—" : `M${d.cashBreakevenMonth + 1}`} sub={month(d.cashBreakevenMonth)}
+        <Hero label={t("Cash-flow positive")} value={d.cashBreakevenMonth === null ? "—" : `M${d.cashBreakevenMonth + 1}`} sub={month(d.cashBreakevenMonth)}
           bad={d.cashBreakevenMonth === null} />
-        <Hero label="Cash needed (max burn)" value={money(d.maxCashBurn)} sub={`Lowest cash ${money(d.minCash.value)} in ${month(d.minCash.month)}`}
+        <Hero label={t("Cash needed (max burn)")} value={money(d.maxCashBurn)} sub={t("Lowest cash {v} in {m}", { v: money(d.minCash.value), m: month(d.minCash.month) })}
           bad={d.minCash.value < 0} />
-        <Hero label="Cash at the end" value={money(last.endingCash)} bad={last.endingCash < 0} sub={`${last.headcount.toFixed(1)} people on payroll`} />
+        <Hero label={t("Cash at the end")} value={money(last.endingCash)} bad={last.endingCash < 0} sub={t("{n} people on payroll", { n: last.headcount.toFixed(1) })} />
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
-        <Surface title="Revenue and EBITDA" sub="Monthly">
+        <Surface title={t("Revenue and EBITDA")} sub={t("Monthly")}>
           <LineChart ariaLabel="Monthly revenue and EBITDA" months={calc.months} format={money} series={[
-            { id: "rev", label: "Revenue", values: is.totalRevenue, color: "var(--series-1)" },
+            { id: "rev", label: t("Revenue"), values: is.totalRevenue, color: "var(--series-1)" },
             { id: "ebitda", label: "EBITDA", values: is.ebitda, color: "var(--series-3)" },
           ]} />
         </Surface>
-        <Surface title="Cash in the bank" sub="Month-end balance">
+        <Surface title={t("Cash in the bank")} sub={t("Month-end balance")}>
           <LineChart ariaLabel="Monthly closing cash" months={calc.months} format={money} series={[
-            { id: "cash", label: "Cash", values: calc.cashFlow.endingCash, color: "var(--series-1)" },
+            { id: "cash", label: t("Cash"), values: calc.cashFlow.endingCash, color: "var(--series-1)" },
           ]} />
         </Surface>
       </div>

@@ -11,7 +11,7 @@ interface StatementTableProps {
   flashKey: string;
 }
 
-const INDENT = ["pl-3", "pl-6", "pl-10"] as const;
+const INDENT = ["ps-3", "ps-6", "ps-10"] as const;
 
 function formatCell(row: StatementRow, v: number, currency: string) {
   if (row.format === "percent") return formatPercent(v);
@@ -24,11 +24,11 @@ export function StatementTable({ table, currency, highlighted, flashKey }: State
     <table className="w-full border-separate border-spacing-0 text-sm tabular-nums">
       <thead className="sticky top-0 z-20">
         <tr>
-          <th className="sticky left-0 z-30 min-w-56 border-b bg-muted px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+          <th className="sticky start-0 z-30 min-w-56 border-b bg-muted px-3 py-2 text-start text-xs font-medium text-muted-foreground">
             {table.title}
           </th>
           {table.columns.map((c) => (
-            <th key={c.key} className={cn("border-b bg-muted px-3 py-1.5 text-right", monthly ? "min-w-24" : "min-w-32")}>
+            <th key={c.key} className={cn("border-b bg-muted px-3 py-1.5 text-end", monthly ? "min-w-24" : "min-w-32")}>
               <div className="text-xs font-semibold">{c.label}</div>
               <div className="text-[10px] font-normal whitespace-nowrap text-muted-foreground">{c.sublabel}</div>
             </th>
@@ -41,7 +41,7 @@ export function StatementTable({ table, currency, highlighted, flashKey }: State
             return (
               <tr key={row.key}>
                 <td colSpan={table.columns.length + 1}
-                  className="sticky left-0 bg-card px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  className="sticky start-0 bg-card px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   {row.label}
                 </td>
               </tr>
@@ -62,7 +62,7 @@ export function StatementTable({ table, currency, highlighted, flashKey }: State
               )}
             >
               <td className={cn(
-                "sticky left-0 z-10 border-b border-border/60 bg-inherit py-1.5 pr-3 whitespace-nowrap",
+                "sticky start-0 z-10 border-b border-border/60 bg-inherit py-1.5 pe-3 whitespace-nowrap",
                 INDENT[row.indent],
                 strong && "font-semibold",
                 row.style === "total" && "border-t border-foreground/20",
@@ -72,7 +72,7 @@ export function StatementTable({ table, currency, highlighted, flashKey }: State
               </td>
               {row.values.map((v, i) => (
                 <td key={table.columns[i].key} className={cn(
-                  "border-b border-border/60 px-3 py-1.5 text-right whitespace-nowrap",
+                  "border-b border-border/60 px-3 py-1.5 text-end whitespace-nowrap",
                   strong && "font-semibold",
                   row.style === "total" && "border-t border-foreground/20",
                   v < 0 && !isCheck && "text-red-600/90",

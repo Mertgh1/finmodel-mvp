@@ -68,7 +68,7 @@ export function LineChart({ series, months, format, height = 260, ariaLabel }: L
   };
 
   return (
-    <div ref={box} className="relative w-full">
+    <div ref={box} dir="ltr" className="relative w-full">
       <svg width={width} height={height} role="img" aria-label={ariaLabel} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         {yt.map((t) => (
           <g key={t}>

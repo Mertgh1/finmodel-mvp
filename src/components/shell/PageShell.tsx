@@ -10,7 +10,7 @@ export function PageShell({ intro, actions, wide, children, className }: {
       {(intro || actions) && (
         <div className="flex flex-wrap items-end gap-3">
           {intro && <p className="max-w-3xl flex-1 text-sm text-muted-foreground">{intro}</p>}
-          {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
+          {actions && <div className="ms-auto flex flex-wrap gap-2">{actions}</div>}
         </div>
       )}
       {children}

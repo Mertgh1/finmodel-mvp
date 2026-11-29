@@ -7,6 +7,7 @@ import { exportFilename } from "@/export/constants";
 import { downloadBlob } from "@/lib/download";
 import { useModelStore } from "@/store/useModelStore";
 import type { ScenarioId } from "@/types/model";
+import { useT } from "@/i18n/locale";
 
 interface ExportButtonProps {
   /** Which scenario to export (default: the base case). */
@@ -16,7 +17,8 @@ interface ExportButtonProps {
 }
 
 /** Compiles the model (or one scenario of it) to a formula-preserving .xlsx and downloads it. */
-export function ExportButton({ scenario = "base", label = "Export Excel (.xlsx)", variant = "default" }: ExportButtonProps) {
+export function ExportButton({ scenario = "base", label, variant = "default" }: ExportButtonProps) {
+  const t = useT();
   const months = useModelStore((s) => s.calculated.months.length);
   const FILENAME = exportFilename(months, scenario);
   const [status, setStatus] = useState<"idle" | "exporting" | "error">("idle");
@@ -45,10 +47,10 @@ export function ExportButton({ scenario = "base", label = "Export Excel (.xlsx)"
       disabled={exporting}
       aria-busy={exporting}
       variant={status === "error" ? "destructive" : variant}
-      title={status === "error" ? "Export failed — click to retry" : `Download ${FILENAME} (live formulas)`}
+      title={status === "error" ? t("Export failed — click to retry") : t("Download {file} (live formulas)", { file: FILENAME })}
     >
       {exporting ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
-      {exporting ? "Exporting…" : status === "error" ? "Export failed — retry" : label}
+      {exporting ? t("Exporting…") : status === "error" ? t("Export failed — retry") : label ?? t("Export Excel (.xlsx)")}
     </Button>
   );
 }

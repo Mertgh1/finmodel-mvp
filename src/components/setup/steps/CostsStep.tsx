@@ -14,10 +14,12 @@ import { patchItem, useSetupStore } from "@/store/useSetupStore";
 import { CostCategorySchema } from "@/types/model";
 import { QuestionCard, useSetupMonths } from "../Question";
 import { UnitPicker } from "../UnitPicker";
+import { useT } from "@/i18n/locale";
 
 let added = 0;
 
 function CostRow({ cost }: { cost: CostAnswer }) {
+  const t = useT();
   const currency = useSetupStore((s) => s.answers.currency);
   const set = useSetupStore((s) => s.setAnswers);
   const months = useSetupMonths();
@@ -28,7 +30,7 @@ function CostRow({ cost }: { cost: CostAnswer }) {
         <input type="checkbox" checked={cost.include} onChange={(e) => patch({ include: e.target.checked })} aria-label={`Include ${cost.name}`} />
       </label>
       <label className="space-y-1">
-        <span className="block text-[11px] text-muted-foreground">Cost</span>
+        <span className="block text-[11px] text-muted-foreground">{t("Cost")}</span>
         <Input value={cost.name} onChange={(e) => patch({ name: e.target.value })} />
       </label>
       <label className="space-y-1">
@@ -38,23 +40,23 @@ function CostRow({ cost }: { cost: CostAnswer }) {
           onCommit={(amount) => patch({ amount })} />
       </label>
       <label className="space-y-1">
-        <span className="block text-[11px] text-muted-foreground">Starts</span>
+        <span className="block text-[11px] text-muted-foreground">{t("Starts")}</span>
         <MonthSelect aria-label={`${cost.name} start`} months={months} value={cost.startMonth} onChange={(startMonth) => patch({ startMonth })} />
       </label>
       <label className="space-y-1">
-        <span className="block text-[11px] text-muted-foreground">Raise / year</span>
+        <span className="block text-[11px] text-muted-foreground">{t("Raise / year")}</span>
         <NumericField aria-label={`${cost.name} yearly raise`} unit="rate" min={-100} value={cost.raisePct}
           onCommit={(raisePct) => patch({ raisePct })} />
       </label>
       <label className="space-y-1">
-        <span className="block text-[11px] text-muted-foreground">Type</span>
+        <span className="block text-[11px] text-muted-foreground">{t("Type")}</span>
         <NativeSelect aria-label={`${cost.name} category`} value={cost.category}
           onChange={(e) => patch({ category: CostCategorySchema.parse(e.target.value) })}>
-          {CostCategorySchema.options.filter((c) => c !== "cogs").map((c) => <option key={c} value={c}>{COST_CATEGORY_LABELS[c]}</option>)}
+          {CostCategorySchema.options.filter((c) => c !== "cogs").map((c) => <option key={c} value={c}>{t(COST_CATEGORY_LABELS[c])}</option>)}
         </NativeSelect>
       </label>
       <label className="space-y-1">
-        <span className="block text-[11px] text-muted-foreground">Cost center</span>
+        <span className="block text-[11px] text-muted-foreground">{t("Cost center")}</span>
         <UnitPicker label={`${cost.name} cost center`} value={cost.unitId} onChange={(unitId) => patch({ unitId })} />
       </label>
       <Button variant="ghost" size="icon-sm" aria-label={`Remove ${cost.name}`}
@@ -66,6 +68,7 @@ function CostRow({ cost }: { cost: CostAnswer }) {
 }
 
 export function CostsStep() {
+  const t = useT();
   const costs = useSetupStore((s) => s.answers.costs);
   const set = useSetupStore((s) => s.setAnswers);
   const add = (kind: CostAnswer["kind"]) => set((a) => ({
@@ -77,15 +80,15 @@ export function CostsStep() {
   }));
   return (
     <div className="space-y-4">
-      <QuestionCard title="What does it cost to run the business each month?">
+      <QuestionCard title={t("What does it cost to run the business each month?")}>
         <p className="text-xs text-muted-foreground">
           Untick anything that doesn&apos;t apply. &ldquo;Raise / year&rdquo; models rent escalations and salary increases,
           applied once a year from the cost&apos;s start. Direct costs of each sale were covered with the revenue drivers; salaries come next.
         </p>
         <div className="space-y-2">{costs.map((c) => <CostRow key={c.id} cost={c} />)}</div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => add("fixed")}><Plus /> Add a monthly cost</Button>
-          <Button variant="outline" size="sm" onClick={() => add("percent")}><Plus /> Add a cost that is a % of revenue</Button>
+          <Button variant="outline" size="sm" onClick={() => add("fixed")}><Plus /> {t("Add a monthly cost")}</Button>
+          <Button variant="outline" size="sm" onClick={() => add("percent")}><Plus /> {t("Add a cost that is a % of revenue")}</Button>
         </div>
       </QuestionCard>
     </div>

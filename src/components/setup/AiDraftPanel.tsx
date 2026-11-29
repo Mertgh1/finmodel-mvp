@@ -14,6 +14,7 @@ import { useModelStore } from "@/store/useModelStore";
 import { useSetupStore } from "@/store/useSetupStore";
 import { useUiStore } from "@/store/useUiStore";
 import { useSetupMonths } from "./Question";
+import { useT } from "@/i18n/locale";
 
 type Status = { kind: "idle" } | { kind: "loading" } | { kind: "preview"; proposal: CopilotProposal } | { kind: "error"; message: string };
 
@@ -23,6 +24,7 @@ type Status = { kind: "idle" } | { kind: "loading" } | { kind: "preview"; propos
  * the user approves; the questionnaire remains the main path and works without AI.
  */
 export function AiDraftPanel() {
+  const t = useT();
   const answers = useSetupStore((s) => s.answers);
   const aiAvailable = useCopilotStore((s) => s.aiAvailable);
   const setAvailable = useCopilotStore((s) => s.setAvailable);
@@ -34,7 +36,7 @@ export function AiDraftPanel() {
 
   const draft = async () => {
     const parsed = SetupAnswersSchema.safeParse(answers);
-    if (!parsed.success) return setStatus({ kind: "error", message: "Check the business settings first." });
+    if (!parsed.success) return setStatus({ kind: "error", message: t("Check the business settings first.") });
     setStatus({ kind: "loading" });
     const base = emptyModelFromAnswers(parsed.data);
     const prompt = `Draft the initial model for this business from its brief: revenue streams with growth rules, `
@@ -63,22 +65,22 @@ export function AiDraftPanel() {
     <section className="space-y-3 rounded-xl border border-violet-200 bg-violet-50/40 p-4 dark:border-violet-900 dark:bg-violet-950/20">
       <div className="flex flex-wrap items-center gap-2">
         <Sparkles className="size-4 text-violet-500" />
-        <h3 className="flex-1 text-sm font-semibold">Shortcut: let AI draft the model from your brief</h3>
+        <h3 className="flex-1 text-sm font-semibold">{t("Shortcut: let AI draft the model from your brief")}</h3>
         <Button size="sm" variant="outline" onClick={draft} disabled={!ready || status.kind === "loading" || aiAvailable === false}>
           {status.kind === "loading" ? <Loader2 className="animate-spin" /> : <Sparkles />}
-          {status.kind === "loading" ? "Drafting…" : "Draft with AI"}
+          {status.kind === "loading" ? t("Drafting…") : t("Draft with AI")}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
         {aiAvailable === false
           ? "AI is not configured on this server (set ANTHROPIC_API_KEY). Use the questions below instead; they cover everything."
           : ready
-            ? "Claude proposes revenue streams, costs and investments as editable rules, lists every assumption it made, and asks follow-up questions. You review before anything is built."
-            : "Write at least a sentence or two describing the business above to enable the AI draft. Or simply continue with the questions."}
+            ? t("Claude proposes revenue streams, costs and investments as editable rules, lists every assumption it made, and asks follow-up questions. You review before anything is built.")
+            : t("Write at least a sentence or two describing the business above to enable the AI draft. Or simply continue with the questions.")}
       </p>
       {status.kind === "error" && <p className="text-xs text-red-600" role="status">{status.message}</p>}
       {status.kind === "preview" && (
-        <ProposalPreview proposal={status.proposal} months={months} applyLabel="Build model from this draft"
+        <ProposalPreview proposal={status.proposal} months={months} applyLabel={t("Build model from this draft")}
           onApply={() => build(status.proposal)} onDiscard={() => setStatus({ kind: "idle" })} />
       )}
     </section>

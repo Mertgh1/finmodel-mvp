@@ -37,7 +37,7 @@ export function Choice<T extends string>({ value, options, onChange, label }: {
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={cn("rounded-lg border px-3 py-1.5 text-left text-sm transition-colors",
+          className={cn("rounded-lg border px-3 py-1.5 text-start text-sm transition-colors",
             value === o.value ? "border-primary bg-accent text-accent-foreground ring-1 ring-primary" : "bg-card hover:bg-muted")}>
           <span className="block font-medium">{o.label}</span>
           {o.hint && <span className="block text-[11px] text-muted-foreground">{o.hint}</span>}

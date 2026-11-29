@@ -14,8 +14,10 @@ import { useModelStore } from "@/store/useModelStore";
 import { OfferingSchema, RevenueDriverTypeSchema } from "@/types/model";
 import { UnitFilter } from "./pickers";
 import { RevenueCard } from "./RevenueCard";
+import { useT } from "@/i18n/locale";
 
 export function RevenuePage() {
+  const t = useT();
   const state = useModelStore((s) => s.state);
   const calc = useModelStore((s) => s.calculated);
   const addItem = useModelStore((s) => s.addItem);
@@ -30,16 +32,16 @@ export function RevenuePage() {
 
   return (
     <PageShell
-      intro="Design each way you earn money as a driver: a product or a service, priced per unit, per session, as a subscription or as a monthly amount, with its own direct costs. Dedicate each driver to a business unit."
+      intro={t("Design each way you earn money as a driver: a product or a service, priced per unit, per session, as a subscription or as a monthly amount, with its own direct costs. Dedicate each driver to a business unit.")}
       actions={
         <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild><Button><Plus /> Add driver</Button></PopoverTrigger>
+          <PopoverTrigger asChild><Button><Plus /> {t("Add driver")}</Button></PopoverTrigger>
           <PopoverContent align="end" className="w-64 p-1.5">
             {OfferingSchema.options.map((o) => (
               <div key={o} className="py-1">
-                <p className="px-2 pb-1 text-[11px] font-semibold text-muted-foreground">{OFFERING_LABELS[o]}</p>
-                {RevenueDriverTypeSchema.options.map((t) => (
-                  <Button key={t} variant="ghost" size="sm" className="w-full justify-start" onClick={() => add(o, t)}>{REVENUE_TYPE_LABELS[t]}</Button>
+                <p className="px-2 pb-1 text-[11px] font-semibold text-muted-foreground">{t(OFFERING_LABELS[o])}</p>
+                {RevenueDriverTypeSchema.options.map((x) => (
+                  <Button key={x} variant="ghost" size="sm" className="w-full justify-start" onClick={() => add(o, x)}>{t(REVENUE_TYPE_LABELS[x])}</Button>
                 ))}
               </div>
             ))}
@@ -52,7 +54,7 @@ export function RevenuePage() {
       <div className="grid gap-4 xl:grid-cols-2">
         {drivers.map((d) => <RevenueCard key={d.id} driver={d} economics={economics.get(d.id)} />)}
       </div>
-      {drivers.length === 0 && <p className="text-sm text-muted-foreground">No revenue drivers in this unit yet.</p>}
+      {drivers.length === 0 && <p className="text-sm text-muted-foreground">{t("No revenue drivers in this unit yet.")}</p>}
     </PageShell>
   );
 }

@@ -46,7 +46,7 @@ export function NumericField({
   return (
     <div className={cn("relative", className)}>
       {prefix && (
-        <span className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-xs text-muted-foreground">
+        <span className="pointer-events-none absolute top-1/2 start-2 -translate-y-1/2 text-xs text-muted-foreground">
           {prefix}
         </span>
       )}
@@ -72,10 +72,10 @@ export function NumericField({
             e.currentTarget.blur();
           }
         }}
-        className={cn("text-right tabular-nums", prefix && "pl-5", suffix && "pr-9", inputClassName)}
+        className={cn("text-end tabular-nums", prefix && "ps-5", suffix && "pe-9", inputClassName)}
       />
       {suffix && (
-        <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-muted-foreground">
+        <span className="pointer-events-none absolute top-1/2 end-2 -translate-y-1/2 text-xs text-muted-foreground">
           {suffix}
         </span>
       )}

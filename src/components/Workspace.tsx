@@ -18,6 +18,8 @@ import { SetupPage } from "@/components/setup/SetupPage";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { startAuditNarrator } from "@/lib/auditNarrator";
 import { type PageId, useUiStore } from "@/store/useUiStore";
+import { useAuth } from "@/lib/supabase/useAuth";
+import { useCloudSync } from "./useCloudSync";
 import { usePersistence } from "./usePersistence";
 
 const PAGE_COMPONENTS: Record<PageId, () => React.ReactNode> = {
@@ -42,7 +44,9 @@ export function Workspace() {
   const page = useUiStore((s) => s.page);
   // Explain each change in plain English in the background, whichever page it was made on.
   useEffect(() => startAuditNarrator(), []);
+  useEffect(() => useAuth.getState().start(), []);
   usePersistence();
+  useCloudSync();
   const Page = PAGE_COMPONENTS[page];
 
   return (

@@ -11,6 +11,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { newDebtItem } from "@/store/factories";
 import { useModelStore } from "@/store/useModelStore";
 import type { DebtItem } from "@/types/model";
+import { useT } from "@/i18n/locale";
 
 function Setting({ label, hint, children }: { label: string; hint: string; children: React.ReactNode }) {
   return (
@@ -25,6 +26,7 @@ function Setting({ label, hint, children }: { label: string; hint: string; child
 }
 
 function LoanCard({ item }: { item: DebtItem }) {
+  const t = useT();
   const update = useModelStore((s) => s.updateItem);
   const remove = useModelStore((s) => s.removeItem);
   const duplicate = useModelStore((s) => s.duplicateItem);
@@ -34,12 +36,12 @@ function LoanCard({ item }: { item: DebtItem }) {
     <ItemCard name={item.name} enabled={item.enabled} onToggle={(enabled) => patch({ enabled })} onRename={(name) => patch({ name })}
       onRemove={() => remove("debtItems", item.id)} onDuplicate={() => duplicate("debtItems", item.id)}>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Field label="Amount"><NumericField aria-label="Principal" unit="currency" prefix={symbol} min={0} value={item.principal}
+        <Field label={t("Amount")}><NumericField aria-label="Principal" unit="currency" prefix={symbol} min={0} value={item.principal}
           onCommit={(principal) => patch({ principal })} /></Field>
-        <Field label="Interest / year"><NumericField aria-label="Annual interest rate" unit="percent" min={0} max={100} value={item.annualInterestRate}
+        <Field label={t("Interest / year")}><NumericField aria-label="Annual interest rate" unit="percent" min={0} max={100} value={item.annualInterestRate}
           onCommit={(annualInterestRate) => patch({ annualInterestRate })} /></Field>
-        <Field label="Received in"><MonthSelect aria-label="Start month" value={item.startMonth} onChange={(startMonth) => patch({ startMonth })} /></Field>
-        <Field label="Repaid over"><NumericField aria-label="Term (months)" unit="months" integer min={1} value={item.termMonths}
+        <Field label={t("Received in")}><MonthSelect aria-label="Start month" value={item.startMonth} onChange={(startMonth) => patch({ startMonth })} /></Field>
+        <Field label={t("Repaid over")}><NumericField aria-label="Term (months)" unit="months" integer min={1} value={item.termMonths}
           onCommit={(termMonths) => patch({ termMonths })} /></Field>
       </div>
     </ItemCard>
@@ -48,44 +50,45 @@ function LoanCard({ item }: { item: DebtItem }) {
 
 /** Funding (opening cash, loans) and the settings that shape cash timing, tax and unit allocation. */
 export function FinancingPage() {
+  const t = useT();
   const config = useModelStore((s) => s.state.config);
   const loans = useModelStore((s) => s.state.debtItems);
   const updateConfig = useModelStore((s) => s.updateConfig);
   const addItem = useModelStore((s) => s.addItem);
   const symbol = useCurrencySymbol();
   return (
-    <PageShell intro="How the business is funded and the settings that turn profit into cash: when customers pay, when you pay suppliers, tax, and the minimum cash you want to keep.">
+    <PageShell intro={t("How the business is funded and the settings that turn profit into cash: when customers pay, when you pay suppliers, tax, and the minimum cash you want to keep.")}>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Surface title="Funding & cash">
-          <Setting label="Opening cash" hint="Owner's capital in the bank on day one.">
+        <Surface title={t("Funding & cash")}>
+          <Setting label={t("Opening cash")} hint={t("Owner's capital in the bank on day one.")}>
             <NumericField aria-label="Initial cash" unit="currency" prefix={symbol} value={config.initialCash}
               onCommit={(initialCash) => updateConfig({ initialCash })} />
           </Setting>
-          <Setting label="Minimum cash buffer" hint="The cash monitor warns about months forecast below this.">
-            <NumericField aria-label="Minimum cash buffer" unit="currency" prefix={symbol} min={0} value={config.minCashBuffer}
+          <Setting label={t("Minimum cash buffer")} hint={t("The cash monitor warns about months forecast below this.")}>
+            <NumericField aria-label={t("Minimum cash buffer")} unit="currency" prefix={symbol} min={0} value={config.minCashBuffer}
               onCommit={(minCashBuffer) => updateConfig({ minCashBuffer })} />
           </Setting>
-          <Setting label="Customer payment days" hint="0 for card / cash sales; 30–60 for invoices.">
+          <Setting label={t("Customer payment days")} hint={t("0 for card / cash sales; 30–60 for invoices.")}>
             <NumericField aria-label="Days sales outstanding" unit="days" min={0} value={config.dsoDays} onCommit={(dsoDays) => updateConfig({ dsoDays })} />
           </Setting>
-          <Setting label="Supplier payment days" hint="Applies to purchases (direct costs), not salaries.">
+          <Setting label={t("Supplier payment days")} hint={t("Applies to purchases (direct costs), not salaries.")}>
             <NumericField aria-label="Days payables outstanding" unit="days" min={0} value={config.dpoDays} onCommit={(dpoDays) => updateConfig({ dpoDays })} />
           </Setting>
         </Surface>
-        <Surface title="Tax & business units">
-          <Setting label="Corporate tax rate" hint="Charged only in months with a profit before tax.">
-            <NumericField aria-label="Corporate tax rate" unit="percent" min={0} max={100} value={config.corporateTaxRate}
+        <Surface title={t("Tax & business units")}>
+          <Setting label={t("Corporate tax rate")} hint={t("Charged only in months with a profit before tax.")}>
+            <NumericField aria-label={t("Corporate tax rate")} unit="percent" min={0} max={100} value={config.corporateTaxRate}
               onCommit={(corporateTaxRate) => updateConfig({ corporateTaxRate })} />
           </Setting>
-          <Setting label="Central costs in unit P&Ls" hint="Spread central costs over units by their share of revenue, or keep them central.">
+          <Setting label={t("Central costs in unit P&Ls")} hint={t("Spread central costs over units by their share of revenue, or keep them central.")}>
             <Segmented label="Central cost allocation" value={config.allocation} onChange={(allocation) => updateConfig({ allocation })}
-              options={[{ value: "revenue_share", label: "By revenue" }, { value: "none", label: "Keep central" }]} />
+              options={[{ value: "revenue_share", label: t("By revenue") }, { value: "none", label: t("Keep central") }]} />
           </Setting>
         </Surface>
       </div>
-      <Surface title="Loans" sub="Received in full in their month, repaid in equal instalments; interest on the balance at the start of each month.">
+      <Surface title={t("Loans")} sub={t("Received in full in their month, repaid in equal instalments; interest on the balance at the start of each month.")}>
         <div className="grid gap-3 lg:grid-cols-2">{loans.map((l) => <LoanCard key={l.id} item={l} />)}</div>
-        <div className="mt-3"><AddButton onClick={() => addItem("debtItems", newDebtItem())}><Plus /> Add a loan</AddButton></div>
+        <div className="mt-3"><AddButton onClick={() => addItem("debtItems", newDebtItem())}><Plus /> {t("Add a loan")}</AddButton></div>
       </Surface>
     </PageShell>
   );

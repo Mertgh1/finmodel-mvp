@@ -6,6 +6,7 @@ import { formatCurrency, formatCurrencyCompact, formatMonthLabel } from "@/lib/f
 import { cn } from "@/lib/utils";
 import { useModelStore } from "@/store/useModelStore";
 import { BalanceBadge } from "./BalanceBadge";
+import { useT } from "@/i18n/locale";
 
 function Kpi({ label, value, title, sub, negative, subNegative }: {
   label: string; value: string; title: string; sub?: string; negative?: boolean; subNegative?: boolean;
@@ -25,19 +26,20 @@ export function KpiStrip() {
   const calculated = useModelStore((s) => s.calculated);
   const currency = useModelStore((s) => s.state.config.currency);
   const k = useMemo(() => computeKpis(calculated), [calculated]);
+  const t = useT();
 
   return (
     <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-      <Kpi label={`${k.years}-Year Total Revenue`} value={formatCurrencyCompact(k.threeYearRevenue, currency)}
+      <Kpi label={t("{n}-Year Total Revenue", { n: k.years })} value={formatCurrencyCompact(k.threeYearRevenue, currency)}
         title={formatCurrency(k.threeYearRevenue, currency)} />
-      <Kpi label={`${k.years}-Year EBITDA`} value={formatCurrencyCompact(k.threeYearEbitda, currency)}
+      <Kpi label={t("{n}-Year EBITDA", { n: k.years })} value={formatCurrencyCompact(k.threeYearEbitda, currency)}
         title={formatCurrency(k.threeYearEbitda, currency)} negative={k.threeYearEbitda < 0} />
-      <Kpi label={`Year ${k.years} Ending Cash`} value={formatCurrencyCompact(k.finalEndingCash, currency)}
+      <Kpi label={t("Year {n} Ending Cash", { n: k.years })} value={formatCurrencyCompact(k.finalEndingCash, currency)}
         title={formatCurrency(k.finalEndingCash, currency)} negative={k.finalEndingCash < 0}
         subNegative={k.minCash < 0}
-        sub={`${k.minCash < 0 ? "Cash goes negative" : "Low point"} ${formatCurrency(k.minCash, currency)} · ${formatMonthLabel(calculated.months[k.minCashMonth])}`} />
+        sub={`${k.minCash < 0 ? t("Cash goes negative") : t("Low point")} ${formatCurrency(k.minCash, currency)} · ${formatMonthLabel(calculated.months[k.minCashMonth])}`} />
       <div className="flex min-w-0 flex-col justify-center gap-1 rounded-2xl border bg-card px-4 py-3 shadow-sm">
-        <p className="text-xs text-muted-foreground">Balance Sheet Check</p>
+        <p className="text-xs text-muted-foreground">{t("Balance Sheet Check")}</p>
         <BalanceBadge isBalanced={k.isBalanced} maxDiff={k.maxBalanceDiff} currency={currency} />
       </div>
     </div>

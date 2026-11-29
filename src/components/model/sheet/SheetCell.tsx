@@ -4,6 +4,7 @@ import { useState } from "react";
 import { parseNumberInput } from "@/lib/format";
 import { formatGridValue, formatInputValue, fromDisplayUnit, type InputUnit } from "@/lib/units";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/locale";
 
 interface SheetCellProps {
   value: number;
@@ -16,6 +17,7 @@ interface SheetCellProps {
 
 /** One editable month in the Model Sheet: click to type, Enter to save, empty to return to the rule. */
 export function SheetCell({ value, unit, overridden, onCommit, label }: SheetCellProps) {
+  const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
 
   const commit = () => {
@@ -47,7 +49,7 @@ export function SheetCell({ value, unit, overridden, onCommit, label }: SheetCel
             if (e.key === "Enter") e.currentTarget.blur();
             if (e.key === "Escape") setDraft(null);
           }}
-          className="h-7 w-full min-w-20 bg-amber-50 px-2 text-right text-xs tabular-nums outline-2 outline-ring dark:bg-amber-950/40"
+          className="h-7 w-full min-w-20 bg-amber-50 px-2 text-end text-xs tabular-nums outline-2 outline-ring dark:bg-amber-950/40"
         />
       </td>
     );
@@ -57,7 +59,7 @@ export function SheetCell({ value, unit, overridden, onCommit, label }: SheetCel
       tabIndex={0}
       role="gridcell"
       aria-label={label}
-      title={overridden ? "Typed manually. Clear the cell to return to the rule." : "From the rule. Click to type a different value for this month."}
+      title={overridden ? t("Typed manually. Clear the cell to return to the rule.") : t("From the rule. Click to type a different value for this month.")}
       onClick={() => setDraft(formatInputValue(value, unit))}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === "F2") setDraft(formatInputValue(value, unit));
@@ -68,11 +70,11 @@ export function SheetCell({ value, unit, overridden, onCommit, label }: SheetCel
         else if (e.key === "Delete" || e.key === "Backspace") { if (overridden) onCommit(null); }
       }}
       className={cn(
-        "cursor-text border-b border-border/60 px-2 py-1 text-right text-xs whitespace-nowrap tabular-nums text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/30",
+        "cursor-text border-b border-border/60 px-2 py-1 text-end text-xs whitespace-nowrap tabular-nums text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/30",
         overridden && "bg-amber-50 font-semibold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300",
       )}
     >
-      {overridden && <span aria-hidden className="mr-1 text-[8px] align-middle">●</span>}
+      {overridden && <span aria-hidden className="me-1 text-[8px] align-middle">●</span>}
       {formatGridValue(value, unit)}
     </td>
   );

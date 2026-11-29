@@ -73,7 +73,7 @@
 }
 
 @theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", var(--font-geist-sans), "Helvetica Neue", Arial, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", var(--font-geist-sans), "SF Arabic", var(--font-arabic), "Helvetica Neue", Arial, sans-serif;
   --font-mono: var(--font-geist-mono);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -117,3 +117,11 @@
   body { @apply bg-background text-foreground; -webkit-font-smoothing: antialiased; letter-spacing: -0.006em; }
   h1, h2, h3 { letter-spacing: -0.015em; }
 }
+
+/* Arabic: a typeface designed for Arabic, slightly larger line-height, no Latin letter-spacing. */
+html[dir="rtl"] body {
+  font-family: "SF Arabic", var(--font-arabic), -apple-system, BlinkMacSystemFont, var(--font-geist-sans), sans-serif;
+  letter-spacing: 0;
+  line-height: 1.6;
+}
+html[dir="rtl"] h1, html[dir="rtl"] h2, html[dir="rtl"] h3 { letter-spacing: 0; }

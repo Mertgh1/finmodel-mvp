@@ -13,6 +13,7 @@ import { PayrollStep } from "./steps/PayrollStep";
 import { UnitsStep } from "./steps/UnitsStep";
 import { RevenueStep } from "./steps/RevenueStep";
 import { ReviewStep } from "./steps/ReviewStep";
+import { useT } from "@/i18n/locale";
 
 const STEP_INTRO = [
   "Start with a short brief. It frames everything the model and the review will ask.",
@@ -27,6 +28,7 @@ const STEP_INTRO = [
 
 /** Guided setup: a brief, then a series of questions, then the model is generated from the answers. */
 export function SetupPage() {
+  const t = useT();
   const step = useSetupStore((s) => s.step);
   const setStep = useSetupStore((s) => s.setStep);
   const reset = useSetupStore((s) => s.reset);
@@ -37,25 +39,25 @@ export function SetupPage() {
       <nav aria-label="Setup steps" className="space-y-1 md:sticky md:top-4 md:self-start">
         {SETUP_STEPS.map((label, i) => (
           <button key={label} type="button" onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined}
-            className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm",
+            className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-sm",
               i === step ? "bg-card font-medium shadow-xs ring-1 ring-border" : "text-muted-foreground hover:bg-muted")}>
             <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs",
               i < step ? "bg-emerald-600 text-white" : i === step ? "bg-primary text-primary-foreground" : "bg-muted")}>
               {i < step ? <Check className="size-3.5" /> : i + 1}
             </span>
-            {label}
+            {t(label)}
           </button>
         ))}
         <Button variant="ghost" size="xs" className="mt-2 text-muted-foreground" onClick={reset}>
-          <RotateCcw /> Start the questions over
+          <RotateCcw /> {t("Start the questions over")}
         </Button>
       </nav>
 
       <div className="min-w-0 space-y-4">
         <header>
-          <p className="text-xs text-muted-foreground">Step {step + 1} of {SETUP_STEPS.length}</p>
-          <h2 className="text-xl font-semibold">{SETUP_STEPS[step]}</h2>
-          <p className="text-sm text-muted-foreground">{STEP_INTRO[step]}</p>
+          <p className="text-xs text-muted-foreground">{t("Step {n} of {total}", { n: step + 1, total: SETUP_STEPS.length })}</p>
+          <h2 className="text-xl font-semibold">{t(SETUP_STEPS[step])}</h2>
+          <p className="text-sm text-muted-foreground">{t(STEP_INTRO[step])}</p>
         </header>
 
         {step === 0 && <><BriefStep /><AiDraftPanel /></>}
@@ -68,8 +70,8 @@ export function SetupPage() {
         {step === 7 && <ReviewStep />}
 
         <div className="flex items-center justify-between border-t pt-4">
-          <Button variant="outline" onClick={() => setStep(step - 1)} disabled={step === 0}><ArrowLeft /> Back</Button>
-          {step < last && <Button onClick={() => setStep(step + 1)}>Next: {SETUP_STEPS[step + 1]} <ArrowRight /></Button>}
+          <Button variant="outline" onClick={() => setStep(step - 1)} disabled={step === 0}><ArrowLeft className="rtl:rotate-180" /> {t("Back")}</Button>
+          {step < last && <Button onClick={() => setStep(step + 1)}>{t("Next:")} {t(SETUP_STEPS[step + 1])} <ArrowRight className="rtl:rotate-180" /></Button>}
         </div>
       </div>
     </div>

@@ -15,6 +15,7 @@ import { formatUnitValue } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import { useCopilotStore } from "@/store/useCopilotStore";
 import { useModelStore } from "@/store/useModelStore";
+import { useT } from "@/i18n/locale";
 
 const SEVERITY: Record<Severity, { label: string; icon: typeof Info; cls: string }> = {
   critical: { label: "Critical", icon: AlertOctagon, cls: "border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/30 dark:text-red-100" },
@@ -23,21 +24,23 @@ const SEVERITY: Record<Severity, { label: string; icon: typeof Info; cls: string
 };
 
 function FindingCard({ f }: { f: Finding }) {
+  const t = useT();
   const s = SEVERITY[f.severity];
   return (
     <li className={cn("rounded-lg border p-3", s.cls)}>
       <p className="flex items-center gap-1.5 text-sm font-medium">
-        <s.icon className="size-4 shrink-0" aria-hidden /> <span className="sr-only">{s.label}:</span>{f.title}
-        <span className="ml-auto text-[10px] font-normal tracking-wide uppercase opacity-70">{s.label} · {f.area}</span>
+        <s.icon className="size-4 shrink-0" aria-hidden /> <span className="sr-only">{t(s.label)}:</span>{f.title}
+        <span className="ms-auto text-[10px] font-normal tracking-wide uppercase opacity-70">{t(s.label)} · {f.area}</span>
       </p>
       <p className="mt-1 text-xs opacity-90">{f.detail}</p>
-      <p className="mt-1 text-xs"><span className="font-medium">Consider: </span>{f.suggestion}</p>
+      <p className="mt-1 text-xs"><span className="font-medium">{t("Consider:")} </span>{f.suggestion}</p>
     </li>
   );
 }
 
 /** Built-in blind-spot checks, plus an optional AI review specific to this business. */
 export function BlindSpots({ base, worst }: { base: ScenarioResult; worst: ScenarioResult }) {
+  const t = useT();
   const state = useModelStore((s) => s.state);
   const aiAvailable = useCopilotStore((s) => s.aiAvailable);
   const setAvailable = useCopilotStore((s) => s.setAvailable);
@@ -85,22 +88,22 @@ export function BlindSpots({ base, worst }: { base: ScenarioResult; worst: Scena
   return (
     <div className="space-y-3">
       {findings.length === 0
-        ? <p className="text-sm text-muted-foreground">The built-in checks found nothing to flag.</p>
+        ? <p className="text-sm text-muted-foreground">{t("The built-in checks found nothing to flag.")}</p>
         : <ul className="space-y-2">{findings.map((f) => <FindingCard key={f.id} f={f} />)}</ul>}
 
       <div className="space-y-2 rounded-lg border border-violet-200 bg-violet-50/40 p-3 dark:border-violet-900 dark:bg-violet-950/20">
         <div className="flex flex-wrap items-center gap-2">
           <Sparkles className="size-4 text-violet-500" />
-          <p className="flex-1 text-sm font-medium">Deeper review for this specific business</p>
+          <p className="flex-1 text-sm font-medium">{t("Deeper review for this specific business")}</p>
           <Button size="sm" variant="outline" onClick={askAi} disabled={ai.kind === "loading" || aiAvailable === false}>
             {ai.kind === "loading" ? <Loader2 className="animate-spin" /> : <Sparkles />}
-            {ai.kind === "loading" ? "Reviewing…" : ai.kind === "done" ? "Review again" : "Ask AI to review"}
+            {ai.kind === "loading" ? t("Reviewing…") : ai.kind === "done" ? t("Review again") : t("Ask AI to review")}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
           {aiAvailable === false
             ? "AI is not configured on this server (set ANTHROPIC_API_KEY). The checks above still run."
-            : "Claude reads your brief, every rule and the results, and points out industry-specific gaps the checks above can't know about."}
+            : t("Claude reads your brief, every rule and the results, and points out industry-specific gaps the checks above can't know about.")}
         </p>
         {ai.kind === "error" && <p className="text-xs text-red-600" role="status">{ai.message}</p>}
         {ai.kind === "done" && (

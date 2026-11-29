@@ -16,8 +16,10 @@ import { useModelStore } from "@/store/useModelStore";
 import { useSetupStore } from "@/store/useSetupStore";
 import { useUiStore } from "@/store/useUiStore";
 import { QuestionCard } from "../Question";
+import { useT } from "@/i18n/locale";
 
 export function ReviewStep() {
+  const t = useT();
   const answers = useSetupStore((s) => s.answers);
   const loadModel = useModelStore((s) => s.loadModel);
   const setPage = useUiStore((s) => s.setPage);
@@ -32,8 +34,8 @@ export function ReviewStep() {
 
   if (!check.success || !preview) {
     return (
-      <QuestionCard title={<span className="flex items-center gap-2 text-amber-700"><AlertTriangle className="size-4" /> A few answers need attention</span>}>
-        <ul className="list-disc space-y-1 pl-5 text-sm">
+      <QuestionCard title={<span className="flex items-center gap-2 text-amber-700"><AlertTriangle className="size-4" /> {t("A few answers need attention")}</span>}>
+        <ul className="list-disc space-y-1 ps-5 text-sm">
           {check.error?.issues.map((i, n) => <li key={n}>{i.path.join(" › ")}: {i.message}</li>)}
         </ul>
       </QuestionCard>
@@ -49,14 +51,14 @@ export function ReviewStep() {
 
   return (
     <div className="space-y-4">
-      <QuestionCard title="First look">
+      <QuestionCard title={t("First look")}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
-            <thead><tr className="text-xs text-muted-foreground"><th className="text-left font-normal" />
-              {revenue.map((_, y) => <th key={y} className="px-2 text-right font-normal">Year {y + 1}</th>)}</tr></thead>
+            <thead><tr className="text-xs text-muted-foreground"><th className="text-start font-normal" />
+              {revenue.map((_, y) => <th key={y} className="px-2 text-end font-normal">Year {y + 1}</th>)}</tr></thead>
             <tbody>
-              <tr><td>Revenue</td>{revenue.map((v, y) => <td key={y} className="px-2 text-right">{formatCurrency(v, cur)}</td>)}</tr>
-              <tr><td>EBITDA</td>{ebitda.map((v, y) => <td key={y} className={`px-2 text-right ${v < 0 ? "text-red-600" : ""}`}>{formatCurrency(v, cur)}</td>)}</tr>
+              <tr><td>Revenue</td>{revenue.map((v, y) => <td key={y} className="px-2 text-end">{formatCurrency(v, cur)}</td>)}</tr>
+              <tr><td>EBITDA</td>{ebitda.map((v, y) => <td key={y} className={`px-2 text-end ${v < 0 ? "text-red-600" : ""}`}>{formatCurrency(v, cur)}</td>)}</tr>
             </tbody>
           </table>
         </div>
@@ -66,13 +68,13 @@ export function ReviewStep() {
         </p>
       </QuestionCard>
 
-      <QuestionCard title="The rules your model will start with">
+      <QuestionCard title={t("The rules your model will start with")}>
         <ul className="space-y-2 text-sm">
           {model.revenueDrivers.map((d) => (
             <li key={d.id}>
               <span className="font-medium">{d.name}</span> <span className="text-xs text-muted-foreground">· {OFFERING_LABELS[d.offering]} · {REVENUE_TYPE_LABELS[d.type]} · {d.directCosts.length} direct cost{d.directCosts.length === 1 ? "" : "s"}</span>
               {revenueFields(d.type, d.offering).map((f) => (
-                <p key={f.field} className="pl-3 text-xs text-muted-foreground">{f.label}: {describeRule(d[f.field], (v) => formatUnitValue(v, f.unit, sym))}</p>
+                <p key={f.field} className="ps-3 text-xs text-muted-foreground">{f.label}: {describeRule(d[f.field], (v) => formatUnitValue(v, f.unit, sym))}</p>
               ))}
             </li>
           ))}
@@ -89,9 +91,9 @@ export function ReviewStep() {
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
         <p className="flex-1 text-sm">
-          Building replaces the current model (you can undo it). Every answer becomes a rule you can refine, month by month, on the input pages.
+          {t("Building replaces the current model (you can undo it). Every answer becomes a rule you can refine, month by month, on the input pages.")}
         </p>
-        <Button onClick={build}><Hammer /> Build my model</Button>
+        <Button onClick={build}><Hammer /> {t("Build my model")}</Button>
       </div>
     </div>
   );

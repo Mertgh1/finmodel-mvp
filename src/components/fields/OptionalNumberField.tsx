@@ -19,7 +19,7 @@ export function OptionalNumberField({ value, onCommit, placeholder, className, p
   };
   return (
     <div className={cn("relative", className)}>
-      {prefix && <span className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-xs text-muted-foreground">{prefix}</span>}
+      {prefix && <span className="pointer-events-none absolute top-1/2 start-2 -translate-y-1/2 text-xs text-muted-foreground">{prefix}</span>}
       <Input aria-label={aria["aria-label"]} inputMode="decimal" placeholder={placeholder} value={draft ?? shown}
         onFocus={(e) => { setDraft(shown); e.currentTarget.select(); }}
         onChange={(e) => setDraft(e.target.value)}
@@ -28,7 +28,7 @@ export function OptionalNumberField({ value, onCommit, placeholder, className, p
           if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") { setDraft(null); e.currentTarget.blur(); }
         }}
-        className={cn("text-right tabular-nums", prefix && "pl-5", value !== null && "border-primary/40 bg-accent/40")} />
+        className={cn("text-end tabular-nums", prefix && "ps-5", value !== null && "border-primary/40 bg-accent/40")} />
     </div>
   );
 }

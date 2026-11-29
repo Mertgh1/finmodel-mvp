@@ -15,6 +15,7 @@ import { patchItem, useSetupStore } from "@/store/useSetupStore";
 import { CostCategorySchema } from "@/types/model";
 import { QuestionCard, useSetupMonths } from "../Question";
 import { UnitPicker } from "../UnitPicker";
+import { useT } from "@/i18n/locale";
 
 function Cell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -26,6 +27,7 @@ function Cell({ label, children }: { label: string; children: React.ReactNode })
 }
 
 function RoleRow({ role }: { role: RoleAnswer }) {
+  const t = useT();
   const currency = useSetupStore((s) => s.answers.currency);
   const set = useSetupStore((s) => s.setAnswers);
   const months = useSetupMonths();
@@ -34,12 +36,12 @@ function RoleRow({ role }: { role: RoleAnswer }) {
   return (
     <div className="space-y-2 rounded-xl border bg-background/60 p-3">
       <div className="grid items-end gap-2 sm:grid-cols-[1fr_9rem_9rem_auto]">
-        <Cell label="Role"><Input value={role.title} onChange={(e) => patch({ title: e.target.value })} /></Cell>
-        <Cell label="Business unit"><UnitPicker label={`${role.title} unit`} value={role.unitId} onChange={(unitId) => patch({ unitId })} /></Cell>
-        <Cell label="Shown under">
+        <Cell label={t("Role")}><Input value={role.title} onChange={(e) => patch({ title: e.target.value })} /></Cell>
+        <Cell label={t("Business unit")}><UnitPicker label={`${role.title} unit`} value={role.unitId} onChange={(unitId) => patch({ unitId })} /></Cell>
+        <Cell label={t("Shown under")}>
           <NativeSelect aria-label={`${role.title} category`} value={role.category}
             onChange={(e) => patch({ category: CostCategorySchema.parse(e.target.value) })}>
-            {CostCategorySchema.options.map((c) => <option key={c} value={c}>{COST_CATEGORY_LABELS[c]}</option>)}
+            {CostCategorySchema.options.map((c) => <option key={c} value={c}>{t(COST_CATEGORY_LABELS[c])}</option>)}
           </NativeSelect>
         </Cell>
         <Button variant="ghost" size="icon-sm" aria-label={`Remove ${role.title}`}
@@ -48,17 +50,17 @@ function RoleRow({ role }: { role: RoleAnswer }) {
         </Button>
       </div>
       <div className="grid items-end gap-2 sm:grid-cols-6">
-        <Cell label="People"><NumericField aria-label={`${role.title} headcount`} unit="count" min={0} value={role.headcount}
+        <Cell label={t("People")}><NumericField aria-label={`${role.title} headcount`} unit="count" min={0} value={role.headcount}
           onCommit={(headcount) => patch({ headcount: Math.round(headcount) })} /></Cell>
-        <Cell label="From"><MonthSelect aria-label={`${role.title} start`} months={months} value={role.startMonth}
+        <Cell label={t("From")}><MonthSelect aria-label={`${role.title} start`} months={months} value={role.startMonth}
           onChange={(startMonth) => patch({ startMonth })} /></Cell>
-        <Cell label="Salary / month"><NumericField aria-label={`${role.title} salary`} unit="currency" prefix={currencySymbol(currency)} min={0}
+        <Cell label={t("Salary / month")}><NumericField aria-label={`${role.title} salary`} unit="currency" prefix={currencySymbol(currency)} min={0}
           value={role.monthlySalary} onCommit={(monthlySalary) => patch({ monthlySalary })} /></Cell>
-        <Cell label="Raise / year"><NumericField aria-label={`${role.title} raise`} unit="rate" min={-100} value={role.raisePct}
+        <Cell label={t("Raise / year")}><NumericField aria-label={`${role.title} raise`} unit="rate" min={-100} value={role.raisePct}
           onCommit={(raisePct) => patch({ raisePct })} /></Cell>
-        <Cell label="Employer costs"><NumericField aria-label={`${role.title} employer costs`} unit="rate" min={0} value={role.employerPct}
+        <Cell label={t("Employer costs")}><NumericField aria-label={`${role.title} employer costs`} unit="rate" min={0} value={role.employerPct}
           onCommit={(employerPct) => patch({ employerPct })} /></Cell>
-        <Cell label="Hire more later?">
+        <Cell label={t("Hire more later?")}>
           <label className="flex h-8 items-center gap-1.5 text-xs">
             <input type="checkbox" checked={hiring} onChange={(e) => patch({ laterHeadcount: e.target.checked ? role.headcount + 1 : null })} />
             {hiring ? "Yes" : "No"}
@@ -67,10 +69,10 @@ function RoleRow({ role }: { role: RoleAnswer }) {
       </div>
       {hiring && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          Grow to
+          {t("Grow to")}
           <NumericField aria-label={`${role.title} later headcount`} className="w-20" unit="count" min={0} value={role.laterHeadcount ?? 0}
             onCommit={(n) => patch({ laterHeadcount: Math.round(n) })} />
-          people from
+          {t("people from")}
           <MonthSelect aria-label={`${role.title} hiring month`} className="w-40" months={months} value={role.laterMonth}
             onChange={(laterMonth) => patch({ laterMonth })} />
         </div>
@@ -80,18 +82,19 @@ function RoleRow({ role }: { role: RoleAnswer }) {
 }
 
 export function PayrollStep() {
+  const t = useT();
   const roles = useSetupStore((s) => s.answers.roles);
   const set = useSetupStore((s) => s.setAnswers);
   const firstUnit = useSetupStore((s) => s.answers.units[0]?.id ?? CENTRAL_UNIT.id);
   return (
-    <QuestionCard title="Who works in the business?">
+    <QuestionCard title={t("Who works in the business?")}>
       <p className="text-xs text-muted-foreground">
         One line per role. Raises apply once a year; employer costs cover payroll taxes, pension and benefits on top of salary.
         Put technicians whose time you already counted as a direct cost of a service here only if they are also salaried.
       </p>
       <div className="space-y-2">{roles.map((r) => <RoleRow key={r.id} role={r} />)}</div>
       <Button variant="outline" size="sm" onClick={() => set((a) => ({ ...a, roles: [...a.roles, newRoleAnswer(firstUnit)] }))}>
-        <Plus /> Add a role
+        <Plus /> {t("Add a role")}
       </Button>
     </QuestionCard>
   );

@@ -21,7 +21,7 @@ export function Tornado({ items, base, format, limit = 10 }: TornadoProps) {
   const pctOf = (v: number) => `${(Math.abs(v - base) / maxDelta) * 38}%`;
 
   return (
-    <div className="space-y-1" role="table" aria-label="Sensitivity of the result to each input">
+    <div dir="ltr" className="space-y-1" role="table" aria-label="Sensitivity of the result to each input">
       <div className="grid grid-cols-[minmax(0,14rem)_1fr] gap-3 text-[11px] text-muted-foreground" role="row">
         <span role="columnheader">Input (moved down / up)</span>
         <span role="columnheader" className="flex justify-between"><span>◀ worse</span><span>base {format(base)}</span><span>better ▶</span></span>

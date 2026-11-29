@@ -70,7 +70,7 @@ export function buildWorkbook(state: ModelState, calculated: CalculatedModel, op
 
   // Phase 2: write sheets in presentation order.
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "FinModel";
+  workbook.creator = "QimahLabs";
   workbook.title = `${state.business.name || "Financial model"} — financial model`;
   workbook.created = new Date();
   workbook.calcProperties.fullCalcOnLoad = true;

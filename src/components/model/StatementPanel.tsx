@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buildStatementTable, STATEMENTS, type Period, type StatementId } from "@/engine/views";
 import { useModelStore } from "@/store/useModelStore";
 import { StatementTable } from "./StatementTable";
+import { useT } from "@/i18n/locale";
 
 const isStatement = (v: string): v is StatementId => STATEMENTS.some((s) => s.id === v);
 
@@ -12,6 +13,7 @@ const isStatement = (v: string): v is StatementId => STATEMENTS.some((s) => s.id
 export function StatementPanel({ className }: { className?: string }) {
   const [statement, setStatement] = useState<StatementId>("income");
   const [period, setPeriod] = useState<Period>("annual");
+  const t = useT();
   const calculated = useModelStore((s) => s.calculated);
   const currency = useModelStore((s) => s.state.config.currency);
   const lastChanged = useModelStore((s) => s.lastChangedMetrics);
@@ -31,12 +33,12 @@ export function StatementPanel({ className }: { className?: string }) {
           </TabsList>
         </Tabs>
         {changedHere > 0 && (
-          <span className="text-xs text-warning">{changedHere} line{changedHere === 1 ? "" : "s"} changed</span>
+          <span className="text-xs text-warning">{t(changedHere === 1 ? "{n} line changed" : "{n} lines changed", { n: changedHere })}</span>
         )}
-        <Tabs value={period} onValueChange={(v) => setPeriod(v === "monthly" ? "monthly" : "annual")} className="ml-auto">
+        <Tabs value={period} onValueChange={(v) => setPeriod(v === "monthly" ? "monthly" : "annual")} className="ms-auto">
           <TabsList>
-            <TabsTrigger value="annual">Annual · Y1–Y{years}</TabsTrigger>
-            <TabsTrigger value="monthly">Monthly · M1–M{calculated.months.length}</TabsTrigger>
+            <TabsTrigger value="annual">{t("Annual")} · Y1–Y{years}</TabsTrigger>
+            <TabsTrigger value="monthly">{t("Monthly")} · M1–M{calculated.months.length}</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>

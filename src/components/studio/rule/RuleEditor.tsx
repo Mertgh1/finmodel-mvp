@@ -12,6 +12,7 @@ import { useModelStore } from "@/store/useModelStore";
 import type { Rule, RulePhase } from "@/types/model";
 import { PhaseRow } from "./PhaseRow";
 import { SeasonalityEditor } from "./SeasonalityEditor";
+import { useT } from "@/i18n/locale";
 
 interface RuleEditorProps {
   label: string;
@@ -29,6 +30,7 @@ const isInitial = (p: RulePhase, rule: Rule) => p.fromMonth <= rule.startMonth;
  * seasonality, and manual cell edits. The one-line summary shows the rule in plain English.
  */
 export function RuleEditor({ label, rule, unit, symbol, onChange, hint }: RuleEditorProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const months = useModelStore((s) => s.calculated.months.length);
   const prefix = unit === "currency" ? symbol : undefined;
@@ -45,12 +47,12 @@ export function RuleEditor({ label, rule, unit, symbol, onChange, hint }: RuleEd
   return (
     <div className="rounded-md border border-dashed">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-        className="flex w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-muted/40">
+        className="flex w-full items-center gap-2 px-2 py-1.5 text-start hover:bg-muted/40">
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-medium">{label}</p>
-          <p className="truncate text-xs text-muted-foreground">{describeRule(rule, fmt)}</p>
+          <p className="truncate text-xs text-muted-foreground">{describeRule(rule, fmt, t)}</p>
         </div>
-        <span className="text-[11px] text-muted-foreground">{open ? "Done" : "Edit rule"}</span>
+        <span className="text-[11px] text-muted-foreground">{open ? t("Done") : t("Edit rule")}</span>
         <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
 
@@ -59,7 +61,7 @@ export function RuleEditor({ label, rule, unit, symbol, onChange, hint }: RuleEd
           {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
           <div className="flex flex-wrap items-end gap-2">
             <label className="w-36 space-y-1">
-              <span className="block text-[11px] text-muted-foreground">Starts in</span>
+              <span className="block text-[11px] text-muted-foreground">{t("Starts in")}</span>
               <MonthSelect aria-label={`${label} start month`} value={rule.startMonth}
                 onChange={(startMonth) => onChange({
                   ...rule,
@@ -69,7 +71,7 @@ export function RuleEditor({ label, rule, unit, symbol, onChange, hint }: RuleEd
                 })} />
             </label>
             <label className="w-32 space-y-1">
-              <span className="block text-[11px] text-muted-foreground">Starting value</span>
+              <span className="block text-[11px] text-muted-foreground">{t("Starting value")}</span>
               <NumericField aria-label={`${label} starting value`} unit={unit} prefix={prefix} value={rule.startValue}
                 onCommit={(startValue) => onChange({ ...rule, startValue })} />
             </label>
@@ -77,11 +79,11 @@ export function RuleEditor({ label, rule, unit, symbol, onChange, hint }: RuleEd
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <input type="checkbox" checked={rule.endMonth !== null}
                   onChange={(e) => onChange({ ...rule, endMonth: e.target.checked ? months - 1 : null })} />
-                Ends in
+                {t("Ends in")}
               </span>
               {rule.endMonth !== null
                 ? <MonthSelect aria-label={`${label} end month`} value={rule.endMonth} onChange={(endMonth) => onChange({ ...rule, endMonth })} />
-                : <p className="h-8 text-xs leading-8 text-muted-foreground">runs to the end</p>}
+                : <p className="h-8 text-xs leading-8 text-muted-foreground">{t("runs to the end")}</p>}
             </label>
           </div>
 
@@ -91,14 +93,14 @@ export function RuleEditor({ label, rule, unit, symbol, onChange, hint }: RuleEd
               onRemove={() => setPhases(phases.filter((_, j) => j !== i))} />
           ))}
           <Button variant="ghost" size="xs" onClick={addPhase}>
-            <Plus /> {phases.length === 0 ? "Add growth" : "Add a growth change"}
+            <Plus /> {phases.length === 0 ? t("Add growth") : t("Add a growth change")}
           </Button>
 
           <div className="space-y-1.5">
             <label className="flex items-center gap-1.5 text-xs">
               <input type="checkbox" checked={rule.seasonality !== null}
                 onChange={(e) => onChange({ ...rule, seasonality: e.target.checked ? Array(12).fill(1) : null })} />
-              Seasonality (% of a normal month, by calendar month)
+              {t("Seasonality (% of a normal month, by calendar month)")}
             </label>
             {rule.seasonality && (
               <SeasonalityEditor values={rule.seasonality} onChange={(seasonality) => onChange({ ...rule, seasonality })} />
@@ -109,7 +111,7 @@ export function RuleEditor({ label, rule, unit, symbol, onChange, hint }: RuleEd
             <p className="text-xs text-muted-foreground">
               {rule.overrides.length} month{rule.overrides.length === 1 ? "" : "s"} typed in manually on the Model Sheet.{" "}
               <button type="button" className="underline hover:text-foreground" onClick={() => onChange({ ...rule, overrides: [] })}>
-                Return all to the rule
+                {t("Return all to the rule")}
               </button>
             </p>
           )}

@@ -6,6 +6,7 @@ import { TextField } from "@/components/fields/TextField";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/locale";
 
 interface ItemCardProps {
   name: string;
@@ -20,18 +21,19 @@ interface ItemCardProps {
 
 /** Shared shell for driver / item cards: enable switch, inline rename, remove. */
 export function ItemCard({ name, enabled, onToggle, onRename, onRemove, onDuplicate, badge, children }: ItemCardProps) {
+  const t = useT();
   return (
     <div className="rounded-2xl border bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.08)]">
       <div className="flex items-center gap-2">
-        <Switch checked={enabled} onCheckedChange={onToggle} aria-label={`${enabled ? "Disable" : "Enable"} ${name}`} />
-        <TextField value={name} onCommit={onRename} aria-label="Name" className="h-8 border-transparent text-[15px] font-semibold shadow-none hover:border-input" />
+        <Switch checked={enabled} onCheckedChange={onToggle} aria-label={`${enabled ? t("Disable") : t("Enable")} ${name}`} />
+        <TextField value={name} onCommit={onRename} aria-label={t("Name")} className="h-8 border-transparent text-[15px] font-semibold shadow-none hover:border-input" />
         {badge}
         {onDuplicate && (
-          <Button variant="ghost" size="icon-sm" onClick={onDuplicate} aria-label={`Duplicate ${name}`} title="Duplicate">
+          <Button variant="ghost" size="icon-sm" onClick={onDuplicate} aria-label={`${t("Duplicate")} ${name}`} title={t("Duplicate")}>
             <Copy className="text-muted-foreground" />
           </Button>
         )}
-        <Button variant="ghost" size="icon-sm" onClick={onRemove} aria-label={`Remove ${name}`}>
+        <Button variant="ghost" size="icon-sm" onClick={onRemove} aria-label={`${t("Remove")} ${name}`}>
           <Trash2 className="text-muted-foreground" />
         </Button>
       </div>

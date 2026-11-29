@@ -9,6 +9,7 @@ import { requestProposal } from "@/lib/copilotClient";
 import { cn } from "@/lib/utils";
 import { useCopilotStore } from "@/store/useCopilotStore";
 import { useModelStore } from "@/store/useModelStore";
+import { useT } from "@/i18n/locale";
 
 const EXAMPLES = [
   "Add a subscription tier starting Month 3",
@@ -25,6 +26,7 @@ type Status =
 
 /** Natural-language scenario → AI proposal → Preview & Confirm → one undoable model change. */
 export function CopilotBar() {
+  const t = useT();
   const [prompt, setPrompt] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const abortRef = useRef<AbortController | null>(null);
@@ -54,9 +56,9 @@ export function CopilotBar() {
   const apply = (proposal: CopilotProposal) => {
     if (applyCopilotChanges(proposal)) {
       setPrompt("");
-      setStatus({ kind: "applied", message: "Applied to the model. Use Undo to revert." });
+      setStatus({ kind: "applied", message: t("Applied to the model. Use Undo to revert.") });
     } else {
-      setStatus({ kind: "error", message: useModelStore.getState().lastError ?? "The proposal made no change to the model." });
+      setStatus({ kind: "error", message: useModelStore.getState().lastError ?? t("The proposal made no change to the model.") });
     }
   };
 
@@ -64,8 +66,8 @@ export function CopilotBar() {
     <div className="space-y-2 rounded-2xl border bg-card px-5 py-4 shadow-sm">
       <div className="flex items-center gap-1.5">
         <Sparkles className="size-4 text-violet-500" />
-        <h2 className="text-sm font-semibold">AI Co-Pilot</h2>
-        <span className="text-[11px] text-muted-foreground">Describe a scenario; review before it touches the model</span>
+        <h2 className="text-sm font-semibold">{t("AI Co-Pilot")}</h2>
+        <span className="text-[11px] text-muted-foreground">{t("Describe a scenario; review before it touches the model")}</span>
       </div>
       <form
         className="flex gap-2"
@@ -86,12 +88,12 @@ export function CopilotBar() {
           }}
           rows={2}
           maxLength={2000}
-          placeholder="e.g. Hire two engineers at $12k/month each from Month 4 and raise a $250k loan at 9% in Month 3"
+          placeholder={t("e.g. Hire two engineers at $12k/month each from Month 4 and raise a $250k loan at 9% in Month 3")}
           className="min-h-14 flex-1 resize-none rounded-md border border-input bg-background px-2.5 py-1.5 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
         <Button type="submit" size="sm" className="self-stretch" disabled={loading || prompt.trim().length < 3}>
           {loading ? <Loader2 className="animate-spin" /> : <Sparkles />}
-          {loading ? "Thinking…" : "Generate"}
+          {loading ? t("Thinking…") : t("Generate")}
         </Button>
       </form>
       <div className="flex flex-wrap gap-1.5">
@@ -101,19 +103,19 @@ export function CopilotBar() {
             type="button"
             disabled={loading}
             onClick={() => {
-              setPrompt(ex);
-              void generate(ex);
+              setPrompt(t(ex));
+              void generate(t(ex));
             }}
             className="max-w-full truncate rounded-full border bg-muted/50 px-2.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
-            title={ex}
+            title={t(ex)}
           >
-            {ex}
+            {t(ex)}
           </button>
         ))}
       </div>
 
       {aiAvailable === false && status.kind !== "error" && (
-        <p className="text-xs text-muted-foreground">AI is not configured on this server (set ANTHROPIC_API_KEY in .env.local).</p>
+        <p className="text-xs text-muted-foreground">{t("AI is not configured on this server (set ANTHROPIC_API_KEY in .env.local).")}</p>
       )}
       {(status.kind === "error" || status.kind === "applied") && (
         <p className={cn("text-xs", status.kind === "error" ? "text-red-600" : "text-emerald-700")} role="status">

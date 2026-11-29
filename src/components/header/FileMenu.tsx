@@ -7,9 +7,11 @@ import { downloadBlob } from "@/lib/download";
 import { modelFromFileText, modelToFile } from "@/lib/persistence";
 import { useModelStore } from "@/store/useModelStore";
 import { useUiStore } from "@/store/useUiStore";
+import { useT } from "@/i18n/locale";
 
 /** Save the model to a .json file and open it again later (work is also kept in this browser). */
 export function FileMenu() {
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const loadModel = useModelStore((s) => s.loadModel);
@@ -31,11 +33,11 @@ export function FileMenu() {
 
   return (
     <div className="flex items-center gap-1.5">
-      <Button variant="outline" size="sm" onClick={save} title="Download this model as a file you can open later">
-        <Save /> Save file
+      <Button variant="outline" size="sm" onClick={save} title={t("Download this model as a file you can open later")}>
+        <Save /> {t("Save file")}
       </Button>
-      <Button variant="outline" size="sm" onClick={() => input.current?.click()} title="Open a saved .finmodel.json file (undoable)">
-        <FolderOpen /> Open
+      <Button variant="outline" size="sm" onClick={() => input.current?.click()} title={t("Open a saved .finmodel.json file (undoable)")}>
+        <FolderOpen /> {t("Open")}
       </Button>
       <input ref={input} type="file" accept=".json,application/json" className="hidden" aria-label="Open model file"
         onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} />
