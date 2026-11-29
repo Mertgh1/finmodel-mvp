@@ -38,7 +38,7 @@ export function Choice<T extends string>({ value, options, onChange, label }: {
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
           className={cn("rounded-lg border px-3 py-1.5 text-left text-sm transition-colors",
-            value === o.value ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100" : "bg-card hover:bg-muted")}>
+            value === o.value ? "border-primary bg-accent text-accent-foreground ring-1 ring-primary" : "bg-card hover:bg-muted")}>
           <span className="block font-medium">{o.label}</span>
           {o.hint && <span className="block text-[11px] text-muted-foreground">{o.hint}</span>}
         </button>

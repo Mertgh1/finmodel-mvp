@@ -2,7 +2,7 @@
 
 import { Check, HelpCircle, Lightbulb, Sparkles, X } from "lucide-react";
 import type * as React from "react";
-import { COST_CATEGORY_LABELS, COST_INPUT, COST_TYPE_LABELS, REVENUE_FIELDS, REVENUE_TYPE_LABELS } from "@/components/studio/labels";
+import { COST_CATEGORY_LABELS, COST_INPUT, COST_TYPE_LABELS, DIRECT_INPUT, METHOD_LABELS, REVENUE_TYPE_LABELS, revenueFields } from "@/components/studio/labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { CopilotProposal } from "@/copilot/schemas";
@@ -51,9 +51,8 @@ export function ProposalPreview({ proposal, onApply, onDiscard, months: givenMon
   const months = givenMonths ?? modelMonths;
   const cur = state.config.currency;
   const exists = (list: { id: string }[], id: string) => list.some((i) => i.id === id);
-  const streamNames = [...state.revenueDrivers, ...proposal.revenueDrivers];
-  const followsText = (ids: string[]) =>
-    ids.length === 0 ? "" : ` · follows ${ids.map((id) => streamNames.find((x) => x.id === id)?.name ?? id).join(" + ")}`;
+  const allUnits = [...state.businessUnits, ...proposal.businessUnits];
+  const unitName = (id: string) => allUnits.find((u) => u.id === id)?.name ?? "—";
   const month = (m: number) => `M${m + 1} (${formatMonthLabel(months[m])})`;
 
   return (
@@ -68,19 +67,30 @@ export function ProposalPreview({ proposal, onApply, onDiscard, months: givenMon
 
       <div className="space-y-2">
         {proposal.revenueDrivers.map((d) => (
-          <Item key={d.id} name={d.name} isNew={!exists(state.revenueDrivers, d.id)} meta={`Revenue · ${REVENUE_TYPE_LABELS[d.type]}`}>
-            {REVENUE_FIELDS[d.type].map((f) => <RuleLine key={f.field} label={f.label} rule={d[f.field]} unit={f.unit} />)}
+          <Item key={d.id} name={d.name} isNew={!exists(state.revenueDrivers, d.id)}
+            meta={`Revenue · ${d.offering} · ${REVENUE_TYPE_LABELS[d.type]} · ${unitName(d.unitId)}`}>
+            {revenueFields(d.type, d.offering).map((f) => <RuleLine key={f.field} label={f.label} rule={d[f.field]} unit={f.unit} />)}
+            {d.directCosts.map((c) => <RuleLine key={c.id} label={`Direct cost · ${c.name}`} rule={c.rule} unit={DIRECT_INPUT[c.kind].unit} />)}
           </Item>
         ))}
         {proposal.costDrivers.map((d) => (
           <Item key={d.id} name={d.name} isNew={!exists(state.costDrivers, d.id)}
-            meta={`Cost · ${COST_CATEGORY_LABELS[d.category]} · ${COST_TYPE_LABELS[d.type]}${followsText(d.linkedStreamIds)}`}>
+            meta={`Cost · ${unitName(d.unitId)} · ${COST_CATEGORY_LABELS[d.category]} · ${COST_TYPE_LABELS[d.type]}`}>
             <RuleLine label={COST_INPUT[d.type].label} rule={d.rule} unit={COST_INPUT[d.type].unit} />
           </Item>
         ))}
-        {proposal.capexItems.map((c) => (
-          <Item key={c.id} name={c.name} isNew={!exists(state.capexItems, c.id)}
-            meta={`CapEx · ${formatCurrency(c.amount, cur)} in ${month(c.purchaseMonth)} · ${c.usefulLifeMonths}-month life`} />
+        {proposal.businessUnits.filter((u) => !exists(state.businessUnits, u.id)).map((u) => (
+          <Item key={u.id} name={u.name} isNew meta="Business unit" />
+        ))}
+        {proposal.payroll.map((p) => (
+          <Item key={p.id} name={p.title} isNew={!exists(state.payroll, p.id)}
+            meta={`Role · ${unitName(p.unitId)} · ${formatCurrency(p.monthlySalary, cur)}/month`}>
+            <RuleLine label="Headcount" rule={p.headcount} unit="count" />
+          </Item>
+        ))}
+        {proposal.assets.map((c) => (
+          <Item key={c.id} name={c.name} isNew={!exists(state.assets, c.id)}
+            meta={`Asset · ${formatCurrency(c.cost, cur)} in ${month(c.purchaseMonth)} · ${c.usefulLifeMonths}-month life · ${METHOD_LABELS[c.method]}`} />
         ))}
         {proposal.debtItems.map((d) => (
           <Item key={d.id} name={d.name} isNew={!exists(state.debtItems, d.id)}

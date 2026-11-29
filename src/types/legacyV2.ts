@@ -129,7 +129,6 @@ const ScenarioLeversSchema = z.object({
   capexChangePct: z.number().min(-100),
 });
 
-const ScenarioIdSchema = z.enum(["base", "worst", "best"]);
 
 export const LegacyV2StateSchema = z.object({
   business: BusinessBriefSchema,

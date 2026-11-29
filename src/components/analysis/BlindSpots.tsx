@@ -3,7 +3,7 @@
 import { AlertOctagon, AlertTriangle, HelpCircle, Info, Loader2, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ScenarioResult } from "@/components/scenarios/useScenarios";
-import { COST_INPUT, REVENUE_FIELDS } from "@/components/studio/labels";
+import { COST_INPUT, DIRECT_INPUT, revenueFields } from "@/components/studio/labels";
 import { Button } from "@/components/ui/button";
 import type { AiReview } from "@/copilot/schemas";
 import { summarizeState } from "@/copilot/summary";
@@ -56,11 +56,14 @@ export function BlindSpots({ base, worst }: { base: ScenarioResult; worst: Scena
     setAi({ kind: "loading" });
     const sym = currencySymbol(cur);
     const rules = [
-      ...state.revenueDrivers.filter((d) => d.enabled).flatMap((d) => REVENUE_FIELDS[d.type].map((f) =>
-        `${d.name} · ${f.label}: ${describeRule(d[f.field], (v) => formatUnitValue(v, f.unit, sym))}`)),
+      ...state.revenueDrivers.filter((d) => d.enabled).flatMap((d) => [
+        ...revenueFields(d.type, d.offering).map((f) => `${d.name} (${d.offering}) · ${f.label}: ${describeRule(d[f.field], (v) => formatUnitValue(v, f.unit, sym))}`),
+        ...d.directCosts.map((c) => `${d.name} · direct cost ${c.name} (${c.kind}${c.kind === "labor" ? `, ${c.minutesPerUnit} min/unit` : ""}): ${describeRule(c.rule, (v) => formatUnitValue(v, DIRECT_INPUT[c.kind].unit, sym))}`),
+      ]),
       ...state.costDrivers.filter((c) => c.enabled).map((c) =>
-        `${c.name} (${c.category}, ${c.type}${c.linkedStreamIds.length ? `, follows ${c.linkedStreamIds.length} stream(s)` : ""}): ${describeRule(c.rule, (v) => formatUnitValue(v, COST_INPUT[c.type].unit, sym))}`),
-      ...state.capexItems.filter((c) => c.enabled).map((c) => `CapEx ${c.name}: ${money(c.amount)} in M${c.purchaseMonth + 1}, ${c.usefulLifeMonths}-month life`),
+        `${c.name} (${c.category}, ${c.type}${c.type === "percent_of_revenue" ? ` of ${c.revenueScope} revenue` : ""}): ${describeRule(c.rule, (v) => formatUnitValue(v, COST_INPUT[c.type].unit, sym))}`),
+      ...state.payroll.filter((p) => p.enabled).map((p) => `Role ${p.title}: ${money(p.monthlySalary)}/month, +${p.annualRaisePct}%/yr, headcount ${describeRule(p.headcount, (v) => String(v))}`),
+      ...state.assets.filter((c) => c.enabled).map((c) => `Asset ${c.name}: ${money(c.cost)} in M${c.purchaseMonth + 1}, ${c.usefulLifeMonths}-month life, ${c.method}`),
       ...state.debtItems.filter((d) => d.enabled).map((d) => `Loan ${d.name}: ${money(d.principal)} at ${(d.annualInterestRate * 100).toFixed(1)}%, M${d.startMonth + 1}, ${d.termMonths} months`),
     ].slice(0, 80);
     const i = base.insights;

@@ -11,8 +11,8 @@ interface BalanceBadgeProps {
 /** Live Assets = Liabilities + Equity check across all 36 months. */
 export function BalanceBadge({ isBalanced, maxDiff, currency }: BalanceBadgeProps) {
   return isBalanced ? (
-    <Badge variant="success" className="text-sm" title="Assets − (Liabilities + Equity) = 0 in all 36 months">
-      <CircleCheck /> Balanced ({formatCurrency(0, currency, 2)})
+    <Badge variant="success" className="text-xs" title="Assets − (Liabilities + Equity) = 0 in every month">
+      <CircleCheck /> Balanced
     </Badge>
   ) : (
     <Badge variant="destructive" className="animate-pulse text-sm" role="alert">

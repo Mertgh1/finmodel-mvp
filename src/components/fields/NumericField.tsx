@@ -17,6 +17,7 @@ interface NumericFieldProps {
   prefix?: string;
   className?: string;
   inputClassName?: string;
+  disabled?: boolean;
   "aria-label": string;
 }
 
@@ -25,7 +26,7 @@ interface NumericFieldProps {
  * so the model recalculates once per edit rather than on every keystroke.
  */
 export function NumericField({
-  value, onCommit, unit, min, max, integer, prefix, className, inputClassName, ...aria
+  value, onCommit, unit, min, max, integer, prefix, className, inputClassName, disabled, ...aria
 }: NumericFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
@@ -51,6 +52,7 @@ export function NumericField({
       )}
       <Input
         inputMode="decimal"
+        disabled={disabled}
         aria-label={aria["aria-label"]}
         value={draft ?? formatInputValue(value, unit)}
         onFocus={(e) => {

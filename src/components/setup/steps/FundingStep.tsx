@@ -7,9 +7,14 @@ import { NumericField } from "@/components/fields/NumericField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { currencySymbol } from "@/lib/format";
-import { newCapexAnswer, newLoanAnswer } from "@/setup/answers";
+import { NativeSelect } from "@/components/ui/native-select";
+import { METHOD_LABELS } from "@/components/studio/labels";
+import { CENTRAL_UNIT } from "@/setup/answers";
+import { newAssetAnswer, newLoanAnswer } from "@/setup/defaults";
+import { DepreciationMethodSchema } from "@/types/model";
 import { patchItem, useSetupStore } from "@/store/useSetupStore";
 import { QuestionCard, useSetupMonths } from "../Question";
+import { UnitPicker } from "../UnitPicker";
 
 function Cell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -28,23 +33,47 @@ export function FundingStep() {
 
   return (
     <div className="space-y-4">
-      <QuestionCard title="What will you need to buy up front? (CapEx)">
-        <p className="text-xs text-muted-foreground">Equipment, fit-out, vehicles, machines: paid in cash when bought, then depreciated over their useful life.</p>
-        {a.capex.map((c) => (
-          <div key={c.id} className="grid items-end gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_9rem_9rem_7rem_auto]">
-            <Cell label="Item"><Input value={c.name} onChange={(e) => set(patchItem("capex", c.id, { name: e.target.value }))} /></Cell>
-            <Cell label="Cost"><NumericField aria-label={`${c.name} cost`} unit="currency" prefix={sym} min={0} value={c.amount}
-              onCommit={(amount) => set(patchItem("capex", c.id, { amount }))} /></Cell>
-            <Cell label="Bought in"><MonthSelect aria-label={`${c.name} month`} months={months} value={c.month}
-              onChange={(month) => set(patchItem("capex", c.id, { month }))} /></Cell>
-            <Cell label="Lasts (years)"><NumericField aria-label={`${c.name} life`} unit="count" min={0.25} max={50} value={c.lifeYears}
-              onCommit={(lifeYears) => set(patchItem("capex", c.id, { lifeYears }))} /></Cell>
-            <Button variant="ghost" size="icon-sm" aria-label={`Remove ${c.name}`}
-              onClick={() => set((x) => ({ ...x, capex: x.capex.filter((i) => i.id !== c.id) }))}><Trash2 className="text-muted-foreground" /></Button>
-          </div>
-        ))}
-        <Button variant="outline" size="sm" onClick={() => set((x) => ({ ...x, capex: [...x.capex, newCapexAnswer()] }))}>
-          <Plus /> Add an investment
+      <QuestionCard title="Which assets will you buy? (asset register)">
+        <p className="text-xs text-muted-foreground">
+          Equipment, fit-out, vehicles, devices: paid when bought, then depreciated from the next month over their life,
+          straight-line or declining balance, down to any salvage value.
+        </p>
+        {a.assets.map((c) => {
+          const p = (patch: Parameters<typeof patchItem<"assets">>[2]) => set(patchItem("assets", c.id, patch));
+          return (
+            <div key={c.id} className="space-y-2 rounded-xl border bg-background/60 p-3">
+              <div className="grid items-end gap-2 sm:grid-cols-[1fr_9rem_9rem_9rem_auto]">
+                <Cell label="Asset"><Input value={c.name} onChange={(e) => p({ name: e.target.value })} /></Cell>
+                <Cell label="Category"><Input value={c.category} onChange={(e) => p({ category: e.target.value })} /></Cell>
+                <Cell label="Business unit"><UnitPicker label={`${c.name} unit`} value={c.unitId} onChange={(unitId) => p({ unitId })} /></Cell>
+                <Cell label="Bought in"><MonthSelect aria-label={`${c.name} month`} months={months} value={c.month} onChange={(month) => p({ month })} /></Cell>
+                <Button variant="ghost" size="icon-sm" aria-label={`Remove ${c.name}`}
+                  onClick={() => set((x) => ({ ...x, assets: x.assets.filter((i) => i.id !== c.id) }))}><Trash2 className="text-muted-foreground" /></Button>
+              </div>
+              <div className="grid items-end gap-2 sm:grid-cols-5">
+                <Cell label="Cost"><NumericField aria-label={`${c.name} cost`} unit="currency" prefix={sym} min={0} value={c.cost}
+                  onCommit={(cost) => p({ cost })} /></Cell>
+                <Cell label="Life (years)"><NumericField aria-label={`${c.name} life`} unit="count" min={0.25} max={50} value={c.lifeYears}
+                  onCommit={(lifeYears) => p({ lifeYears })} /></Cell>
+                <Cell label="Depreciation">
+                  <NativeSelect aria-label={`${c.name} method`} value={c.method}
+                    onChange={(e) => p({ method: DepreciationMethodSchema.parse(e.target.value) })}>
+                    {DepreciationMethodSchema.options.map((m) => <option key={m} value={m}>{METHOD_LABELS[m]}</option>)}
+                  </NativeSelect>
+                </Cell>
+                <Cell label="Rate / year">
+                  <NumericField aria-label={`${c.name} rate`} unit="rate" min={0} max={100} value={c.ratePct}
+                    disabled={c.method === "straight_line"} onCommit={(ratePct) => p({ ratePct })} />
+                </Cell>
+                <Cell label="Salvage value"><NumericField aria-label={`${c.name} salvage`} unit="currency" prefix={sym} min={0} value={c.salvage}
+                  onCommit={(salvage) => p({ salvage })} /></Cell>
+              </div>
+            </div>
+          );
+        })}
+        <Button variant="outline" size="sm"
+          onClick={() => set((x) => ({ ...x, assets: [...x.assets, newAssetAnswer(x.units[0]?.id ?? CENTRAL_UNIT.id)] }))}>
+          <Plus /> Add an asset
         </Button>
       </QuestionCard>
 

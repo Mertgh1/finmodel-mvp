@@ -9,15 +9,19 @@ import { BriefStep } from "./steps/BriefStep";
 import { CashTaxStep } from "./steps/CashTaxStep";
 import { CostsStep } from "./steps/CostsStep";
 import { FundingStep } from "./steps/FundingStep";
+import { PayrollStep } from "./steps/PayrollStep";
+import { UnitsStep } from "./steps/UnitsStep";
 import { RevenueStep } from "./steps/RevenueStep";
 import { ReviewStep } from "./steps/ReviewStep";
 
 const STEP_INTRO = [
   "Start with a short brief. It frames everything the model and the review will ask.",
-  "How the business earns money, stream by stream, and the rule each one grows by.",
-  "What it costs to run the business, including rent escalations and salary raises.",
-  "Up-front investments and any borrowing.",
-  "When cash actually moves, and tax.",
+  "The parts of the business you want a separate P&L for.",
+  "How each unit earns money: products or services, their growth rule and what each sale costs.",
+  "What it costs to run each cost center, including rent escalations.",
+  "The team: roles, salaries, raises and hiring plans.",
+  "Assets you buy (with their depreciation) and any borrowing.",
+  "When cash actually moves, tax, and the cash buffer you want to keep.",
   "Check the first look, then build the model.",
 ];
 
@@ -55,11 +59,13 @@ export function SetupPage() {
         </header>
 
         {step === 0 && <><BriefStep /><AiDraftPanel /></>}
-        {step === 1 && <RevenueStep />}
-        {step === 2 && <CostsStep />}
-        {step === 3 && <FundingStep />}
-        {step === 4 && <CashTaxStep />}
-        {step === 5 && <ReviewStep />}
+        {step === 1 && <UnitsStep />}
+        {step === 2 && <RevenueStep />}
+        {step === 3 && <CostsStep />}
+        {step === 4 && <PayrollStep />}
+        {step === 5 && <FundingStep />}
+        {step === 6 && <CashTaxStep />}
+        {step === 7 && <ReviewStep />}
 
         <div className="flex items-center justify-between border-t pt-4">
           <Button variant="outline" onClick={() => setStep(step - 1)} disabled={step === 0}><ArrowLeft /> Back</Button>

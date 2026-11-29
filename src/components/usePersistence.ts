@@ -15,7 +15,7 @@ export function usePersistence() {
     const model = loadLocalModel();
     if (model) {
       useModelStore.getState().restoreModel(model);
-      useUiStore.getState().setPage("build"); // returning user: straight back to their model
+      useUiStore.getState().setPage("dashboard"); // returning user: straight back to their model
     }
     const setup = loadLocalSetup();
     if (setup) useSetupStore.setState({ answers: setup.answers, step: setup.step });

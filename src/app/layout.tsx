@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FinModel — Live 3-Statement Model",
-  description: "Manipulate revenue, cost, CapEx and debt drivers and watch a balanced 36-month 3-statement model update live.",
+  title: "FinModel — Financial modelling for operators and investors",
+  description: "Design revenue drivers, costs, payroll and assets by business unit; get live monthly and annual statements, a cash monitor, an investor dashboard and a fully live Excel model.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { NumericField } from "@/components/fields/NumericField";
+import { currencySymbol } from "@/lib/format";
 import { useSetupStore } from "@/store/useSetupStore";
 import { Question, QuestionCard } from "../Question";
 
@@ -9,7 +10,7 @@ export function CashTaxStep() {
   const set = useSetupStore((s) => s.setAnswers);
   return (
     <QuestionCard title="Cash timing and tax">
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2">
         <Question q="How many days until customers pay you?" hint="0 for card or cash sales; 30–60 is common for invoices. Slower payment ties up cash.">
           <NumericField aria-label="Days to get paid" unit="days" min={0} max={365} value={a.dsoDays}
             onCommit={(dsoDays) => set((x) => ({ ...x, dsoDays }))} />
@@ -21,6 +22,10 @@ export function CashTaxStep() {
         <Question q="What corporate tax rate applies?" hint="Charged only in profitable months.">
           <NumericField aria-label="Tax rate" unit="rate" min={0} max={100} value={a.taxPct}
             onCommit={(taxPct) => set((x) => ({ ...x, taxPct }))} />
+        </Question>
+        <Question q="What is the least cash you want in the bank?" hint="The cash monitor warns you about any month forecast below this buffer.">
+          <NumericField aria-label="Minimum cash buffer" unit="currency" prefix={currencySymbol(a.currency)} min={0} value={a.minCashBuffer}
+            onCommit={(minCashBuffer) => set((x) => ({ ...x, minCashBuffer }))} />
         </Question>
       </div>
     </QuestionCard>

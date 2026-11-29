@@ -5,7 +5,7 @@ import { MONTHS_PER_YEAR, yearsIn } from "../inputHelpers";
 import type { CalculatedModel } from "../types";
 
 export type Period = "annual" | "monthly";
-export type StatementId = "income" | "balance" | "cashflow" | "schedules";
+export type StatementId = "income" | "balance" | "cashflow" | "cashdirect" | "units" | "schedules";
 export type RowStyle = "section" | "line" | "subtotal" | "total" | "check";
 export type ValueFormat = "currency" | "percent";
 

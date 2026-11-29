@@ -26,7 +26,7 @@ export function FileMenu() {
     const res = modelFromFileText(await file.text());
     if (!res.ok) return setError(res.error);
     setError(null);
-    if (loadModel(res.state, `Opened model file ${file.name}`)) setPage("build");
+    if (loadModel(res.state, `Opened model file ${file.name}`)) setPage("dashboard");
   };
 
   return (

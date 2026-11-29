@@ -7,12 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { currencySymbol } from "@/lib/format";
-import { SEASON_PRESETS, SeasonPresetSchema, type StreamAnswer } from "@/setup/answers";
+import { SeasonPresetSchema, type StreamAnswer } from "@/setup/answers";
+import { directCostsFor, SEASON_PRESETS } from "@/setup/defaults";
 import { patchItem, useSetupStore } from "@/store/useSetupStore";
 import { Choice, Question, QuestionCard, useSetupMonths } from "../Question";
+import { UnitPicker } from "../UnitPicker";
+import { DirectCostAnswers } from "./DirectCostAnswers";
 
 const KIND_WORDS = {
-  units: { volume: "units sold", price: "price per unit", priceQ: "What is the price per unit?" },
+  units: { volume: "units or sessions sold", price: "price per unit", priceQ: "What is the price per unit or session?" },
   subscription: { volume: "paying customers", price: "monthly fee", priceQ: "What does each customer pay per month?" },
   monthly: { volume: "", price: "", priceQ: "" },
 } as const;
@@ -45,6 +48,16 @@ export function StreamCard({ stream, index, canRemove }: { stream: StreamAnswer;
         </Question>
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Question q="Is it a product or a service?" hint="Sets typical direct costs: goods and handling for products, staff time and device upkeep for services.">
+          <Choice label="Offering" value={stream.offering} onChange={(offering) => patch({ offering, directCosts: directCostsFor(offering) })}
+            options={[{ value: "product", label: "Product" }, { value: "service", label: "Service" }]} />
+        </Question>
+        <Question q="Which business unit earns it?">
+          <UnitPicker label="Business unit" value={stream.unitId} onChange={(unitId) => patch({ unitId })} />
+        </Question>
+      </div>
+
       <Question q="How do you charge for it?">
         <Choice label="Revenue model" value={stream.kind} onChange={(kind) => patch({ kind })} options={[
           { value: "units", label: "Units × price", hint: "Products, orders, hours, tickets" },
@@ -73,7 +86,7 @@ export function StreamCard({ stream, index, canRemove }: { stream: StreamAnswer;
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Question q={`How fast will ${stream.kind === "monthly" ? "it" : words.volume} grow?`}
-          hint="Your growth rule. You can add slow-downs or step changes later on the Build page.">
+          hint="Your growth rule. You can add slow-downs or step changes later on the input pages.">
           <div className="flex gap-2">
             <NumericField aria-label="Growth rate" unit="rate" min={-100} className="w-28" value={stream.growthPct}
               onCommit={(growthPct) => patch({ growthPct })} />
@@ -99,19 +112,11 @@ export function StreamCard({ stream, index, canRemove }: { stream: StreamAnswer;
         </NativeSelect>
       </Question>
 
-      <Question q="What does each sale cost you directly?" hint="Materials, stock, delivery, payment fees: costs that rise with sales of this stream.">
-        <div className="flex flex-wrap items-center gap-2">
-          <Choice label="Direct cost type" value={stream.directCost} onChange={(directCost) => patch({ directCost })} options={[
-            { value: "percent", label: "% of its revenue" },
-            ...(stream.kind === "monthly" ? [] : [{ value: "per_unit" as const, label: stream.kind === "units" ? "Cost per unit" : "Cost per customer" }]),
-            { value: "none", label: "Nothing significant" },
-          ]} />
-          {stream.directCost !== "none" && (
-            <NumericField aria-label="Direct cost" className="w-32" min={0}
-              unit={stream.directCost === "percent" ? "rate" : "currency"} prefix={stream.directCost === "percent" ? undefined : sym}
-              value={stream.directCostValue} onCommit={(directCostValue) => patch({ directCostValue })} />
-          )}
-        </div>
+      <Question q="What does each sale cost you directly?"
+        hint={stream.offering === "service"
+          ? "e.g. technician time (hourly rate × minutes per session), consumables, device maintenance, commission."
+          : "e.g. product cost, handling & packaging, delivery, payment fees."}>
+        <DirectCostAnswers stream={stream} />
       </Question>
     </QuestionCard>
   );

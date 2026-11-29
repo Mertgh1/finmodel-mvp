@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import type * as React from "react";
 import { TextField } from "@/components/fields/TextField";
 import { Button } from "@/components/ui/button";
@@ -13,23 +13,29 @@ interface ItemCardProps {
   onToggle: (enabled: boolean) => void;
   onRename: (name: string) => void;
   onRemove: () => void;
+  onDuplicate?: () => void;
   badge?: React.ReactNode;
   children: React.ReactNode;
 }
 
 /** Shared shell for driver / item cards: enable switch, inline rename, remove. */
-export function ItemCard({ name, enabled, onToggle, onRename, onRemove, badge, children }: ItemCardProps) {
+export function ItemCard({ name, enabled, onToggle, onRename, onRemove, onDuplicate, badge, children }: ItemCardProps) {
   return (
-    <div className="rounded-lg border bg-card p-3 shadow-xs">
+    <div className="rounded-2xl border bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.08)]">
       <div className="flex items-center gap-2">
         <Switch checked={enabled} onCheckedChange={onToggle} aria-label={`${enabled ? "Disable" : "Enable"} ${name}`} />
-        <TextField value={name} onCommit={onRename} aria-label="Name" className="h-7 border-transparent shadow-none hover:border-input" />
+        <TextField value={name} onCommit={onRename} aria-label="Name" className="h-8 border-transparent text-[15px] font-semibold shadow-none hover:border-input" />
         {badge}
+        {onDuplicate && (
+          <Button variant="ghost" size="icon-sm" onClick={onDuplicate} aria-label={`Duplicate ${name}`} title="Duplicate">
+            <Copy className="text-muted-foreground" />
+          </Button>
+        )}
         <Button variant="ghost" size="icon-sm" onClick={onRemove} aria-label={`Remove ${name}`}>
           <Trash2 className="text-muted-foreground" />
         </Button>
       </div>
-      <div className={cn("mt-3 space-y-2", !enabled && "opacity-50")}>{children}</div>
+      <div className={cn("mt-3 space-y-3", !enabled && "opacity-50")}>{children}</div>
     </div>
   );
 }
@@ -46,7 +52,7 @@ export function Field({ label, children, className }: { label: string; children:
 
 export function AddButton({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
-    <Button variant="outline" size="sm" className="w-full border-dashed text-muted-foreground" onClick={onClick}>
+    <Button variant="outline" size="sm" className="w-full rounded-xl border-dashed text-muted-foreground" onClick={onClick}>
       {children}
     </Button>
   );

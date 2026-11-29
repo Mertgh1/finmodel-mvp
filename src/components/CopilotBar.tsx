@@ -61,7 +61,7 @@ export function CopilotBar() {
   };
 
   return (
-    <div className="space-y-2 border-b bg-card px-4 py-3">
+    <div className="space-y-2 rounded-2xl border bg-card px-5 py-4 shadow-sm">
       <div className="flex items-center gap-1.5">
         <Sparkles className="size-4 text-violet-500" />
         <h2 className="text-sm font-semibold">AI Co-Pilot</h2>

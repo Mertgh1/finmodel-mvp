@@ -55,7 +55,7 @@ export function AiDraftPanel() {
     if (!parsed.success) return;
     const model = mergeProposal(emptyModelFromAnswers(parsed.data), proposal);
     if (loadModel(model, `Built model from AI draft${answers.businessName ? `: ${answers.businessName}` : ""}`, proposal.filledGaps)) {
-      setPage("build");
+      setPage("dashboard");
     }
   };
 

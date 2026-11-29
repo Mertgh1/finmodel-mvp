@@ -1,8 +1,10 @@
 import type { CalculatedModel } from "../types";
 import { balanceSheetRows } from "./balanceSheetView";
 import { cashFlowRows } from "./cashFlowView";
+import { directCashRows } from "./directCashView";
 import { incomeStatementRows } from "./incomeStatementView";
 import { scheduleRows } from "./schedulesView";
+import { unitRows } from "./unitsView";
 import { buildColumns, rowBuilder, type Period, type StatementId, type StatementTable } from "./table";
 
 export * from "./table";
@@ -11,13 +13,17 @@ export const STATEMENTS: { id: StatementId; title: string }[] = [
   { id: "income", title: "Income Statement" },
   { id: "balance", title: "Balance Sheet" },
   { id: "cashflow", title: "Cash Flow" },
-  { id: "schedules", title: "CapEx & Debt" },
+  { id: "cashdirect", title: "Cash In / Out" },
+  { id: "units", title: "Business Units" },
+  { id: "schedules", title: "Assets & Debt" },
 ];
 
 const ROWS = {
   income: incomeStatementRows,
   balance: balanceSheetRows,
   cashflow: cashFlowRows,
+  cashdirect: directCashRows,
+  units: unitRows,
   schedules: scheduleRows,
 } as const;
 

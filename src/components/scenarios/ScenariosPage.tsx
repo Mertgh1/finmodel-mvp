@@ -34,7 +34,7 @@ export function ScenariosPage() {
         <h2 className="text-xl font-semibold">Scenarios: how wrong can the plan be and still work?</h2>
         <p className="text-sm text-muted-foreground">
           Worst and best cases apply the adjustments below on top of your base-case rules, and the whole model is recalculated
-          for each. Edit the base case on the Build page; edit what worst and best mean here.
+          for each. Edit the base case on the input pages; edit what worst and best mean here.
         </p>
       </header>
 

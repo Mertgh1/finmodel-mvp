@@ -13,6 +13,7 @@ import type { CostAnswer } from "@/setup/answers";
 import { patchItem, useSetupStore } from "@/store/useSetupStore";
 import { CostCategorySchema } from "@/types/model";
 import { QuestionCard, useSetupMonths } from "../Question";
+import { UnitPicker } from "../UnitPicker";
 
 let added = 0;
 
@@ -22,7 +23,7 @@ function CostRow({ cost }: { cost: CostAnswer }) {
   const months = useSetupMonths();
   const patch = (p: Partial<CostAnswer>) => set(patchItem("costs", cost.id, p));
   return (
-    <div className={cn("grid items-end gap-2 rounded-lg border p-3 sm:grid-cols-[auto_1fr_8rem_9rem_7rem_7rem_auto]", !cost.include && "opacity-50")}>
+    <div className={cn("grid items-end gap-2 rounded-lg border p-3 sm:grid-cols-[auto_1fr_8rem_9rem_7rem_8rem_9rem_auto]", !cost.include && "opacity-50")}>
       <label className="flex h-8 items-center gap-1.5 text-xs">
         <input type="checkbox" checked={cost.include} onChange={(e) => patch({ include: e.target.checked })} aria-label={`Include ${cost.name}`} />
       </label>
@@ -52,6 +53,10 @@ function CostRow({ cost }: { cost: CostAnswer }) {
           {CostCategorySchema.options.filter((c) => c !== "cogs").map((c) => <option key={c} value={c}>{COST_CATEGORY_LABELS[c]}</option>)}
         </NativeSelect>
       </label>
+      <label className="space-y-1">
+        <span className="block text-[11px] text-muted-foreground">Cost center</span>
+        <UnitPicker label={`${cost.name} cost center`} value={cost.unitId} onChange={(unitId) => patch({ unitId })} />
+      </label>
       <Button variant="ghost" size="icon-sm" aria-label={`Remove ${cost.name}`}
         onClick={() => set((a) => ({ ...a, costs: a.costs.filter((c) => c.id !== cost.id) }))}>
         <Trash2 className="text-muted-foreground" />
@@ -66,7 +71,7 @@ export function CostsStep() {
   const add = (kind: CostAnswer["kind"]) => set((a) => ({
     ...a,
     costs: [...a.costs, {
-      id: `cost-new-${Date.now().toString(36)}-${added++}`, include: true, name: kind === "percent" ? "Sales commission" : "New cost",
+      id: `cost-new-${Date.now().toString(36)}-${added++}`, include: true, unitId: a.units[0]?.id ?? "bu-central", name: kind === "percent" ? "Sales commission" : "New cost",
       category: kind === "percent" ? "opex_sm" : "opex_ga", kind, amount: kind === "percent" ? 5 : 1_000, startMonth: 0, raisePct: 0,
     }],
   }));
@@ -75,7 +80,7 @@ export function CostsStep() {
       <QuestionCard title="What does it cost to run the business each month?">
         <p className="text-xs text-muted-foreground">
           Untick anything that doesn&apos;t apply. &ldquo;Raise / year&rdquo; models rent escalations and salary increases,
-          applied once a year from the cost&apos;s start. Direct costs of each sale were covered with the revenue streams.
+          applied once a year from the cost&apos;s start. Direct costs of each sale were covered with the revenue drivers; salaries come next.
         </p>
         <div className="space-y-2">{costs.map((c) => <CostRow key={c.id} cost={c} />)}</div>
         <div className="flex flex-wrap gap-2">

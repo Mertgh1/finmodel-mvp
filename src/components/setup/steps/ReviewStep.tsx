@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Hammer } from "lucide-react";
 import { useMemo } from "react";
-import { COST_CATEGORY_LABELS, COST_INPUT, REVENUE_FIELDS, REVENUE_TYPE_LABELS } from "@/components/studio/labels";
+import { COST_CATEGORY_LABELS, COST_INPUT, METHOD_LABELS, OFFERING_LABELS, REVENUE_TYPE_LABELS, revenueFields } from "@/components/studio/labels";
 import { Button } from "@/components/ui/button";
 import { sumByYear } from "@/engine/annualSummary";
 import { calculateModel } from "@/engine/calculateModel";
@@ -44,7 +44,7 @@ export function ReviewStep() {
   const cur = model.config.currency;
   const sym = currencySymbol(cur);
   const build = () => {
-    if (loadModel(model, `Built model from guided setup${model.business.name ? `: ${model.business.name}` : ""}`)) setPage("build");
+    if (loadModel(model, `Built model from guided setup${model.business.name ? `: ${model.business.name}` : ""}`)) setPage("dashboard");
   };
 
   return (
@@ -70,8 +70,8 @@ export function ReviewStep() {
         <ul className="space-y-2 text-sm">
           {model.revenueDrivers.map((d) => (
             <li key={d.id}>
-              <span className="font-medium">{d.name}</span> <span className="text-xs text-muted-foreground">· {REVENUE_TYPE_LABELS[d.type]}</span>
-              {REVENUE_FIELDS[d.type].map((f) => (
+              <span className="font-medium">{d.name}</span> <span className="text-xs text-muted-foreground">· {OFFERING_LABELS[d.offering]} · {REVENUE_TYPE_LABELS[d.type]} · {d.directCosts.length} direct cost{d.directCosts.length === 1 ? "" : "s"}</span>
+              {revenueFields(d.type, d.offering).map((f) => (
                 <p key={f.field} className="pl-3 text-xs text-muted-foreground">{f.label}: {describeRule(d[f.field], (v) => formatUnitValue(v, f.unit, sym))}</p>
               ))}
             </li>
@@ -81,14 +81,15 @@ export function ReviewStep() {
               <span className="font-medium">{c.name}</span> <span className="text-muted-foreground">· {COST_CATEGORY_LABELS[c.category]} · {describeRule(c.rule, (v) => formatUnitValue(v, COST_INPUT[c.type].unit, sym))}</span>
             </li>
           ))}
-          {model.capexItems.map((c) => <li key={c.id} className="text-xs"><span className="font-medium">{c.name}</span> · {formatCurrency(c.amount, cur)} in M{c.purchaseMonth + 1}, {c.usefulLifeMonths}-month life</li>)}
+          {model.payroll.map((p) => <li key={p.id} className="text-xs"><span className="font-medium">{p.title}</span> · {describeRule(p.headcount, (v) => `${v} people`)} · {formatCurrency(p.monthlySalary, cur)}/month</li>)}
+          {model.assets.map((c) => <li key={c.id} className="text-xs"><span className="font-medium">{c.name}</span> · {formatCurrency(c.cost, cur)} in M{c.purchaseMonth + 1}, {c.usefulLifeMonths}-month life, {METHOD_LABELS[c.method].toLowerCase()}</li>)}
           {model.debtItems.map((d) => <li key={d.id} className="text-xs"><span className="font-medium">{d.name}</span> · {formatCurrency(d.principal, cur)} at {(d.annualInterestRate * 100).toFixed(1)}%, {d.termMonths} months</li>)}
         </ul>
       </QuestionCard>
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
         <p className="flex-1 text-sm">
-          Building replaces the current model (you can undo it). Every answer becomes a rule you can refine, month by month, on the Build page.
+          Building replaces the current model (you can undo it). Every answer becomes a rule you can refine, month by month, on the input pages.
         </p>
         <Button onClick={build}><Hammer /> Build my model</Button>
       </div>

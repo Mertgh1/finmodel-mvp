@@ -81,7 +81,7 @@ export function cashFlowSheet(ctx: ExportContext): SheetPlan {
     blank(),
     section("CASH MONITOR"),
     line({ key: K.buffer, label: "Minimum cash buffer", fmt: "currency", indent: 1,
-      month: (m) => formula(configRef(ctx, CONFIG_KEYS.minCash, S), ctx.state.config.minCashBuffer) }),
+      month: () => formula(configRef(ctx, CONFIG_KEYS.minCash, S), ctx.state.config.minCashBuffer) }),
     line({ key: K.headroom, label: "Headroom above buffer (red = below)", fmt: "currency", indent: 1, warnNegative: true,
       basis: (r) => formula(`MIN(${FIRST_MONTH_COL}${r}:${lastMonthCol(cf.endingCash.length)}${r})`,
         Math.min(...cf.endingCash.map((c) => c - ctx.state.config.minCashBuffer))),
