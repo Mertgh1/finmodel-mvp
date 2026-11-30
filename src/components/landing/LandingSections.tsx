@@ -73,8 +73,8 @@ export function HowItWorks() {
           </ol>
         </div>
         <div className="space-y-4" dir="ltr">
-          <div className="overflow-hidden rounded-2xl border shadow-lg"><Image src="/landing/revenue.png" alt="" width={2880} height={1800} className="h-auto w-full" sizes="(min-width: 768px) 550px, 100vw" /></div>
-          <div className="overflow-hidden rounded-2xl border shadow-lg"><Image src="/landing/cash.png" alt="" width={2880} height={1800} className="h-auto w-full" sizes="(min-width: 768px) 550px, 100vw" /></div>
+          <div className="overflow-hidden rounded-2xl border shadow-lg"><Image src="/landing/revenue-burgundy.png" alt="" width={2880} height={1800} className="h-auto w-full" sizes="(min-width: 768px) 550px, 100vw" /></div>
+          <div className="overflow-hidden rounded-2xl border shadow-lg"><Image src="/landing/cash-burgundy.png" alt="" width={2880} height={1800} className="h-auto w-full" sizes="(min-width: 768px) 550px, 100vw" /></div>
         </div>
       </div>
     </section>

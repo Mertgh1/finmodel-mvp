@@ -51,7 +51,7 @@ export function LandingPage() {
           </ul>
         </div>
         <div className="relative mx-auto max-w-6xl px-5 pb-20">
-          <Shot src="/landing/dashboard.png" alt={t("QimahLabs executive and investor dashboard")} priority />
+          <Shot src="/landing/dashboard-burgundy.png" alt={t("QimahLabs executive and investor dashboard")} priority />
         </div>
       </section>
 
@@ -67,7 +67,7 @@ export function LandingPage() {
               {t("Every number in the exported workbook is a live formula: growth rules, payroll, depreciation, debt, the three statements, unit P&L and the dashboard. Change an input in Excel and the whole model recalculates, with built-in integrity checks on the cover page.")}
             </p>
           </div>
-          <Shot src="/landing/statements.png" alt={t("Monthly and annual financial statements")} />
+          <Shot src="/landing/statements-burgundy.png" alt={t("Monthly and annual financial statements")} />
         </div>
       </section>
 
