@@ -32,9 +32,9 @@ export function buildUnitPnl(calc: CalculatedModel): UnitPnl[] {
   const inUnit = <T extends { unitId: string }>(list: T[], id: string) => list.filter((x) => x.unitId === id);
 
   const base = inputs.businessUnits.map((u) => {
-    const drivers = inUnit(schedules.revenue.byDriver, u.id);
-    const revenue = sumAll(drivers.map((d) => d.revenue), months);
-    const directCosts = sumAll(drivers.map((d) => d.directCostTotal), months);
+    const slices = schedules.revenue.byDriver.flatMap((d) => d.byUnit.filter((x) => x.unitId === u.id));
+    const revenue = sumAll(slices.map((x) => x.revenue), months);
+    const directCosts = sumAll(slices.map((x) => x.directCost), months);
     const generalCosts = sumAll(inUnit(schedules.costs.byDriver, u.id).map((c) => c.cost), months);
     const payroll = sumAll(inUnit(schedules.payroll.byRole, u.id).map((p) => p.cost), months);
     const grossProfit = sub(revenue, directCosts);

@@ -1,6 +1,7 @@
+import { RAMP_PRESETS } from "@/engine/ramp";
 import { flatRule, growthRule, zeroRule } from "@/engine/rules";
 import type {
-  Asset, BusinessUnit, CostCategory, CostDriver, DebtItem, DirectCost, DirectCostKind, ModelState, Offering, PayrollRole,
+  Asset, BusinessUnit, CostCategory, CostDriver, DebtItem, DirectCost, DirectCostKind, ModelState, Offering, PayrollRole, Ramp,
   RevenueDriver, RevenueDriverType,
 } from "@/types/model";
 
@@ -26,13 +27,23 @@ export function newDirectCost(kind: DirectCostKind, offering: Offering = "produc
   }
 }
 
+/** Ramp-up preset that suits a new driver of this kind. */
+export function defaultRamp(offering: Offering, type: RevenueDriverType): Ramp {
+  const preset = RAMP_PRESETS.find((p) => p.id === (type === "recurring_mrr" ? "subscription" : offering === "service" ? "clinic" : "retail"))!;
+  const matureValue = type === "monthly_direct" ? 20_000 : type === "recurring_mrr" ? 200 : offering === "service" ? 200 : 300;
+  return { matureValue, ...preset.ramp };
+}
+
 export function newRevenueDriver(offering: Offering, type: RevenueDriverType, unitId: string): RevenueDriver {
   const service = offering === "service";
   return {
     id: newId("rev"),
     name: service ? (type === "recurring_mrr" ? "New membership" : "New service") : "New product",
     enabled: true,
-    unitId,
+    deployments: [{ unitId, openMonth: 0, scalePct: 100 }],
+    growthMode: "ramp",
+    ramp: defaultRamp(offering, type),
+    season: null,
     offering,
     type,
     price: type === "monthly_direct" ? zeroRule() : flatRule(type === "recurring_mrr" ? 30 : service ? 80 : 50),

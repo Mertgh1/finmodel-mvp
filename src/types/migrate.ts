@@ -1,6 +1,32 @@
 import { LegacyV2StateSchema, type LegacyV2State } from "./legacyV2";
 import { MODEL_VERSION, ModelStateSchema, type CostDriver, type DirectCost, type ModelState } from "./model";
 
+type Loose = Record<string, unknown>;
+
+/**
+ * v3 → v4: each revenue driver is sold in its single unit from Month 1 (deployments), keeps
+ * its custom rule (growth mode "rule"), and gets a ramp-up profile ready for when it switches.
+ */
+export function upgradeV3(state: Loose): Loose {
+  const drivers = (state.revenueDrivers as Loose[] | undefined) ?? [];
+  return {
+    ...state,
+    version: MODEL_VERSION,
+    revenueDrivers: drivers.map((d) => {
+      const { unitId, ...rest } = d;
+      const direct = d.type === "monthly_direct";
+      const ref = ((direct ? d.amount : d.volume) as { startValue?: number } | undefined)?.startValue ?? 0;
+      return {
+        ...rest,
+        deployments: [{ unitId, openMonth: 0, scalePct: 100 }],
+        growthMode: "rule",
+        ramp: { matureValue: ref, startPct: 100, monthsToMature: 0, shape: "fast_then_slow", matureGrowthPct: 0 },
+        season: null,
+      };
+    }),
+  };
+}
+
 /**
  * Brings saved models (browser storage or files) up to the current schema.
  * v2 → v3: COGS lines tied to streams become each driver's direct costs, other costs move into
@@ -34,8 +60,8 @@ export function migrateV2(old: LegacyV2State): ModelState {
       rule: c.rule, revenueScope: "company",
     }));
 
-  return ModelStateSchema.parse({
-    version: MODEL_VERSION,
+  return ModelStateSchema.parse(upgradeV3({
+    version: 3,
     business: old.business,
     config: { ...old.config, minCashBuffer: 0, allocation: "none" },
     businessUnits: [
@@ -57,13 +83,17 @@ export function migrateV2(old: LegacyV2State): ModelState {
     debtItems: old.debtItems,
     scenarios: old.scenarios,
     cashActuals: [],
-  });
+  }));
 }
 
 /** Any saved model → current schema, or null if it can't be read. */
 export function migrateModel(raw: unknown): ModelState | null {
   const current = ModelStateSchema.safeParse(raw);
   if (current.success) return current.data;
+  if (raw && typeof raw === "object" && (raw as Loose).version === 3) {
+    const v3 = ModelStateSchema.safeParse(upgradeV3(raw as Loose));
+    if (v3.success) return v3.data;
+  }
   const v2 = LegacyV2StateSchema.safeParse(raw);
   if (v2.success) {
     try {

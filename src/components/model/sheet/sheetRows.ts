@@ -20,7 +20,7 @@ export type SheetRow =
       kind: "input"; key: string; label: string; rule: string; unit: InputUnit; values: number[];
       overridden: Set<number>; target: RuleTarget; muted: boolean;
     }
-  | { kind: "output"; key: string; label: string; values: number[]; strong: boolean; muted: boolean };
+  | { kind: "output"; key: string; label: string; values: number[]; strong: boolean; muted: boolean; count?: boolean };
 
 export function buildSheetRows(state: ModelState, calc: CalculatedModel, symbol: string, t: Translator = (x) => x): SheetRow[] {
   const rows: SheetRow[] = [{ kind: "section", key: "s-rev", label: t("Revenue drivers & direct costs") }];
@@ -29,17 +29,25 @@ export function buildSheetRows(state: ModelState, calc: CalculatedModel, symbol:
     kind: "input", key, label, rule: describeRule(rule, (v) => formatUnitValue(v, unit, symbol), t), unit, values,
     overridden: overriddenMonths(rule), target, muted,
   });
-  const out = (key: string, label: string, values: number[], strong = false, muted = false): SheetRow =>
-    ({ kind: "output", key, label, values, strong, muted });
+  const out = (key: string, label: string, values: number[], strong = false, muted = false, count = false): SheetRow =>
+    ({ kind: "output", key, label, values, strong, muted, count });
 
   for (const d of state.revenueDrivers) {
     const resolved = calc.inputs.revenueDrivers.find((r) => r.id === d.id)!;
     const line = calc.schedules.revenue.byDriver.find((r) => r.id === d.id)!;
     const muted = !d.enabled;
     rows.push({ kind: "group", key: `g-${d.id}`, label: d.name,
-      sub: `${unitName(d.unitId)} · ${t(OFFERING_LABELS[d.offering])} · ${t(REVENUE_TYPE_LABELS[d.type])}${muted ? ` · ${t("off")}` : ""}`, muted });
+      sub: `${d.deployments.map((x) => unitName(x.unitId)).join(", ")} · ${t(OFFERING_LABELS[d.offering])} · ${t(REVENUE_TYPE_LABELS[d.type])}${d.growthMode === "ramp" ? ` · ${t("Ramp-up to maturity")}` : ""}${muted ? ` · ${t("off")}` : ""}`, muted });
     for (const f of revenueFields(d.type, d.offering)) {
+      // Ramp-up volumes come from the ramp profile (edited on the driver), shown per unit below.
+      if (d.growthMode === "ramp" && f.field !== "price") continue;
       rows.push(input(`i-${d.id}-${f.field}`, t(f.label), d[f.field], f.unit, resolved[f.series], { kind: "revenue", id: d.id, field: f.field }, muted));
+    }
+    if (d.growthMode === "ramp" || d.deployments.length > 1) {
+      for (const u of line.byUnit) {
+        const v = d.type === "monthly_direct" ? u.revenue : u.units;
+        rows.push(out(`q-${d.id}-${u.unitId}`, `= ${unitName(u.unitId)}`, v, false, muted, d.type !== "monthly_direct"));
+      }
     }
     rows.push(out(`o-${d.id}`, `= ${t("Revenue")}`, line.revenue, false, muted));
     for (const c of d.directCosts) {

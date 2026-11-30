@@ -25,7 +25,7 @@ export function UnitsPage() {
   const units = useMemo(() => new Map(buildDashboard(calc).units.map((u) => [u.id, u])), [calc]);
   const cur = state.config.currency;
   const count = (id: string) => [
-    [state.revenueDrivers.filter((d) => d.unitId === id).length, "drivers"],
+    [state.revenueDrivers.filter((d) => d.deployments.some((x) => x.unitId === id)).length, "drivers"],
     [state.costDrivers.filter((d) => d.unitId === id).length, "costs"],
     [state.payroll.filter((d) => d.unitId === id).length, "roles"],
     [state.assets.filter((d) => d.unitId === id).length, "assets"],

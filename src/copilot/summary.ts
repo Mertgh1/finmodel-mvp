@@ -15,7 +15,7 @@ export function summarizeState(state: ModelState): StateSummary {
     dpoDays: config.dpoDays,
     businessUnits: state.businessUnits,
     revenueDrivers: state.revenueDrivers.map((d) => ({
-      id: d.id, name: d.name, enabled: d.enabled, unitId: d.unitId, offering: d.offering, type: d.type,
+      id: d.id, name: d.name, enabled: d.enabled, unitId: d.deployments[0].unitId, offering: d.offering, type: d.type,
       directCosts: d.directCosts.map((c) => `${c.name} (${c.kind})`),
     })),
     costDrivers: state.costDrivers.map(({ id, name, enabled, unitId, category, type }) => ({ id, name, enabled, unitId, category, type })),

@@ -71,7 +71,7 @@ export function ProposalPreview({ proposal, onApply, onDiscard, months: givenMon
       <div className="space-y-2">
         {proposal.revenueDrivers.map((d) => (
           <Item key={d.id} name={d.name} isNew={!exists(state.revenueDrivers, d.id)}
-            meta={`Revenue · ${d.offering} · ${REVENUE_TYPE_LABELS[d.type]} · ${unitName(d.unitId)}`}>
+            meta={`Revenue · ${d.offering} · ${REVENUE_TYPE_LABELS[d.type]} · ${d.deployments.map((x) => unitName(x.unitId)).join(", ")}`}>
             {revenueFields(d.type, d.offering).map((f) => <RuleLine key={f.field} label={f.label} rule={d[f.field]} unit={f.unit} />)}
             {d.directCosts.map((c) => <RuleLine key={c.id} label={`Direct cost · ${c.name}`} rule={c.rule} unit={DIRECT_INPUT[c.kind].unit} />)}
           </Item>

@@ -41,7 +41,15 @@ export function removeItem(s: ModelState, c: Collection, id: string): Change {
     recipe: (st) => ({
       ...st,
       businessUnits: st.businessUnits.filter((u) => u.id !== id),
-      revenueDrivers: move(st.revenueDrivers), costDrivers: move(st.costDrivers), payroll: move(st.payroll), assets: move(st.assets),
+      revenueDrivers: st.revenueDrivers.map((d) => {
+        if (!d.deployments.some((x) => x.unitId === id)) return d;
+        const rest = d.deployments.filter((x) => x.unitId !== id);
+        const moved = d.deployments.find((x) => x.unitId === id)!;
+        // Already sold centrally? Drop the removed unit; otherwise it now sells from the centre.
+        const deployments = rest.some((x) => x.unitId === central.id) ? rest : [...rest, { ...moved, unitId: central.id }];
+        return { ...d, deployments };
+      }),
+      costDrivers: move(st.costDrivers), payroll: move(st.payroll), assets: move(st.assets),
     }),
   };
 }

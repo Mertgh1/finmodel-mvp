@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { CostCategorySchema, DepreciationMethodSchema, DirectCostKindSchema, HORIZON_YEARS, MAX_MONTHS, OfferingSchema } from "@/types/model";
+import {
+  CostCategorySchema, DepreciationMethodSchema, DirectCostKindSchema, HORIZON_YEARS, MAX_MONTHS, OfferingSchema, RampShapeSchema, SeasonSchema,
+} from "@/types/model";
 
 /**
  * Answers to the guided setup questionnaire. Deliberately simple (one number per question);
@@ -8,9 +10,6 @@ import { CostCategorySchema, DepreciationMethodSchema, DirectCostKindSchema, HOR
 
 const Month = z.number().int().min(0).max(MAX_MONTHS - 1);
 const Money = z.number().finite().min(0);
-
-export const SeasonPresetSchema = z.enum(["none", "holiday_peak", "summer_peak", "quiet_summer"]);
-export type SeasonPreset = z.infer<typeof SeasonPresetSchema>;
 
 export const UnitAnswerSchema = z.object({ id: z.string(), name: z.string().trim().min(1, "Name each business unit") });
 export type UnitAnswer = z.infer<typeof UnitAnswerSchema>;
@@ -28,21 +27,26 @@ export const DirectCostAnswerSchema = z.object({
 });
 export type DirectCostAnswer = z.infer<typeof DirectCostAnswerSchema>;
 
+export const OpeningAnswerSchema = z.object({ unitId: z.string(), openMonth: Month, scalePct: z.number().min(0).max(1000) });
+export type OpeningAnswer = z.infer<typeof OpeningAnswerSchema>;
+
 export const StreamAnswerSchema = z.object({
   id: z.string(),
   name: z.string().trim().min(1, "Give the revenue driver a name"),
-  unitId: z.string(),
   offering: OfferingSchema,
   /** units: price × units/sessions · subscription: customers × monthly fee · monthly: an amount per month. */
   kind: z.enum(["units", "subscription", "monthly"]),
-  startMonth: Month,
-  startVolume: Money,
+  /** Units that sell it, each with its opening month and size (100 = reference). */
+  openings: z.array(OpeningAnswerSchema).min(1, "Choose at least one business unit"),
+  /** Monthly level per unit once mature: units, customers, or revenue (monthly kind). */
+  mature: Money,
+  startPct: z.number().min(0).max(100),
+  monthsToMature: z.number().int().min(0).max(60),
+  shape: RampShapeSchema,
+  matureGrowthPct: z.number().min(-100).max(1000),
+  season: SeasonSchema.nullable(),
   price: Money,
-  startAmount: Money,
-  growthPct: z.number().min(-100),
-  growthBasis: z.enum(["monthly", "annual_smooth"]),
   priceRaisePct: z.number().min(-100),
-  season: SeasonPresetSchema,
   directCosts: z.array(DirectCostAnswerSchema),
 });
 export type StreamAnswer = z.infer<typeof StreamAnswerSchema>;

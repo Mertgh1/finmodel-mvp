@@ -3,6 +3,7 @@ import { subtitle, unitName, type ExportContext } from "../context";
 import { ALLOCATION_OPTIONS, CATEGORY_LABELS, METHOD_OPTIONS } from "../labels";
 import { blank, columnsRow, input, line, section, text, type CellSpec, type Row, type SheetPlan } from "../layout";
 import type { NumberFormat } from "../styles";
+import { deploymentRows, rampRows } from "./rampInputs";
 import { ruleTableRows } from "./ruleInputs";
 
 const S = SHEETS.inputs;
@@ -60,7 +61,13 @@ export function inputsSheet(ctx: ExportContext): SheetPlan {
     setting(CONFIG_KEYS.allocation, "Central cost allocation", ALLOCATION_OPTIONS[config.allocation], "text",
       "Revenue share = central costs spread over units by revenue", Object.values(ALLOCATION_OPTIONS)),
     blank(),
-    section("GROWTH RULES — every driver, direct cost, general cost and headcount"),
+    section("WHERE EACH REVENUE DRIVER IS SOLD — opening month and size by business unit"),
+    ...deploymentRows(ctx),
+    blank(),
+    section("RAMP-UP PROFILES — new openings grow from a starting level to maturity"),
+    ...rampRows(ctx),
+    blank(),
+    section("GROWTH RULES — prices, custom volumes, direct costs, general costs and headcount"),
     ...ruleTableRows(ctx),
     blank(),
     section("SERVICE LABOUR TIME"),

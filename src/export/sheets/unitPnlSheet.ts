@@ -48,11 +48,11 @@ export function unitPnlSheet(ctx: ExportContext): SheetPlan {
   for (const u of ctx.units) {
     const p = byId(pnl, u.id);
     const k = (f: Field) => K.field(u.id, f);
-    const drivers = inUnit(ctx.revenue, u.id);
+    const sold = ctx.revenue.filter((d) => d.deployments.some((x) => x.unitId === u.id));
     rows.push(
       section(`${u.name.toUpperCase()}${u.central ? " (CENTRAL)" : ""}`),
-      flow(k("revenue"), "Revenue", p.revenue, (m) => sumOf(drivers.map((d) => ref(revenueKey.revenue(d.id), m)), p.revenue[m])),
-      flow(k("direct"), "Direct costs", p.directCosts, (m) => sumOf(drivers.map((d) => ref(revenueKey.directTotal(d.id), m)), p.directCosts[m])),
+      flow(k("revenue"), "Revenue", p.revenue, (m) => sumOf(sold.map((d) => ref(revenueKey.depRevenue(d.id, u.id), m)), p.revenue[m])),
+      flow(k("direct"), "Direct costs", p.directCosts, (m) => sumOf(sold.map((d) => ref(revenueKey.depDirect(d.id, u.id), m)), p.directCosts[m])),
       flow(k("gp"), "Gross profit", p.grossProfit, (m) => formula(`${ref(k("revenue"), m)}-${ref(k("direct"), m)}`, p.grossProfit[m]),
         { emphasis: "subtotal" }),
       flow(k("general"), "General costs", p.generalCosts,

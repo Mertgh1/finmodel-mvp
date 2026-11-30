@@ -1,4 +1,4 @@
-import type { ModelState, Rule, ScenarioId, ScenarioLevers } from "@/types/model";
+import { horizonMonths, type ModelState, type Rule, type ScenarioId, type ScenarioLevers } from "@/types/model";
 import { calculateModel } from "./calculateModel";
 import type { CalculatedModel } from "./types";
 
@@ -45,8 +45,9 @@ const pct = (v: number) => 1 + v / 100;
 export function applyScenario(state: ModelState, levers: ScenarioLevers): ModelState {
   const level = pct(levers.revenueLevelPct);
   const growth = pct(levers.growthChangePct);
-  const firstMonth = (d: ModelState["revenueDrivers"][number]) =>
-    d.type === "monthly_direct" ? d.amount.startMonth : Math.max(d.price.startMonth, d.volume.startMonth);
+  const firstMonth = (d: ModelState["revenueDrivers"][number]) => Math.min(...d.deployments.map((x) => x.openMonth)) +
+    (d.growthMode === "ramp" ? 0 : d.type === "monthly_direct" ? d.amount.startMonth : Math.max(d.price.startMonth, d.volume.startMonth));
+  const last = horizonMonths(state.config) - 1;
 
   return {
     ...state,
@@ -60,6 +61,14 @@ export function applyScenario(state: ModelState, levers: ScenarioLevers): ModelS
         price: delayRule(d.price, delay),
         volume: demand(d.volume),
         amount: demand(d.amount),
+        // Ramp-up drivers: demand scales the mature level; growth speeds or slows ramp and growth.
+        ramp: {
+          ...d.ramp,
+          matureValue: d.ramp.matureValue * level,
+          matureGrowthPct: d.ramp.matureGrowthPct * growth,
+          monthsToMature: growth > 0 ? Math.min(60, Math.round(d.ramp.monthsToMature / growth)) : 60,
+        },
+        deployments: d.deployments.map((x) => (x.openMonth > 0 || delay > 0 ? { ...x, openMonth: Math.min(last, x.openMonth + delay) } : x)),
         // A driver's own costs move with it; fixed ones (maintenance) follow the fixed lever.
         directCosts: d.directCosts.map((c) => ({
           ...c,

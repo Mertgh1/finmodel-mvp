@@ -14,16 +14,29 @@ export interface ResolvedDirectCost {
   minutesPerUnit: number;
 }
 
+/** One unit selling a driver: its monthly quantity (units, customers or revenue for monthly amounts). */
+export interface ResolvedDeployment {
+  unitId: string;
+  openMonth: number;
+  scalePct: number;
+  /** Units / sessions / customers (or revenue, for monthly-amount drivers) each month. */
+  quantity: MonthlySeries;
+  /** 1 from the opening month on, else 0. */
+  open: MonthlySeries;
+}
+
 export interface ResolvedRevenue {
   id: string;
   name: string;
   enabled: boolean;
-  unitId: string;
   offering: "product" | "service";
   type: "unit_price_volume" | "recurring_mrr" | "monthly_direct";
+  growthMode: "ramp" | "rule";
   pricePerUnit: MonthlySeries;
+  /** Reference volume/amount series (rule mode: the rule; ramp mode: one unit at 100%, opening M1). */
   volume: MonthlySeries;
   monthlyAmount: MonthlySeries;
+  deployments: ResolvedDeployment[];
   directCosts: ResolvedDirectCost[];
 }
 

@@ -62,6 +62,8 @@ function collectRules(state: ModelState, months: number): RuleRef[] {
   const drivers = state.revenueDrivers.filter((d) => d.enabled);
   for (const d of drivers) {
     for (const f of REVENUE_FIELD_LABELS[d.type].fields) {
+      // Ramp-up drivers have no volume/amount rule: their quantities come from the ramp profile.
+      if (d.growthMode === "ramp" && f.rule !== "price") continue;
       out.push(make(ruleId.revenue(d, f.rule), "Revenue drivers", `${d.name} — ${f.label}`, f.unit, f.fmt, d[f.rule]));
     }
   }

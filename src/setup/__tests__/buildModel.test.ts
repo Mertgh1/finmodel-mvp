@@ -12,14 +12,16 @@ function answers(): SetupAnswers {
   a.horizonYears = 4;
   a.units = [{ id: "u-clinic", name: "Clinic" }, { id: "u-shop", name: "Retail shop" }];
   a.streams = [
-    { ...newStreamAnswer("u-clinic", "service"), id: "s-laser", name: "Laser hair removal", price: 120, startVolume: 80, growthPct: 3,
+    { ...newStreamAnswer("u-clinic", "service"), id: "s-laser", name: "Laser hair removal", price: 120, mature: 200, startPct: 40, monthsToMature: 12,
+      openings: [{ unitId: "u-clinic", openMonth: 0, scalePct: 100 }, { unitId: "u-shop", openMonth: 12, scalePct: 50 }],
       directCosts: [
         { ...newDirectCostAnswer("labor"), id: "d-tech", name: "Technician time", value: 30, minutes: 45 },
         { ...newDirectCostAnswer("fixed_monthly"), id: "d-maint", name: "Machine maintenance", value: 600 },
       ] },
-    { ...newStreamAnswer("u-shop", "product"), id: "s-cream", name: "Skincare products", startVolume: 300, price: 40, season: "holiday_peak" },
-    { ...newStreamAnswer("u-clinic", "service"), id: "s-member", name: "Membership", kind: "subscription", startMonth: 5,
-      startVolume: 50, price: 60, directCosts: [{ ...newDirectCostAnswer("percent_of_revenue"), id: "d-fee", value: 3 }] },
+    { ...newStreamAnswer("u-shop", "product"), id: "s-cream", name: "Skincare products", mature: 300, price: 40,
+      season: { onMonths: [10, 11], offMonths: [0], onPct: 30, offPct: 10 } },
+    { ...newStreamAnswer("u-clinic", "service"), id: "s-member", name: "Membership", kind: "subscription",
+      openings: [{ unitId: "u-clinic", openMonth: 5, scalePct: 100 }], mature: 50, price: 60, directCosts: [{ ...newDirectCostAnswer("percent_of_revenue"), id: "d-fee", value: 3 }] },
   ];
   a.costs = a.costs.map((c) => ({ ...c, unitId: c.unitId === "bu-main" ? "u-clinic" : c.unitId }));
   a.roles = [
@@ -43,15 +45,20 @@ describe("buildModelFromAnswers", () => {
 
   it("builds service and product drivers with their direct costs", () => {
     const [laser, cream, member] = model.revenueDrivers;
-    expect(laser).toMatchObject({ offering: "service", type: "unit_price_volume", unitId: "u-clinic" });
+    expect(laser).toMatchObject({ offering: "service", type: "unit_price_volume" });
     expect(laser.directCosts.map((c) => [c.kind, c.minutesPerUnit])).toEqual([["labor", 45], ["fixed_monthly", 0]]);
     expect(cream.offering).toBe("product");
-    expect(cream.volume.seasonality).not.toBeNull();
+    expect(cream.season).toEqual({ onMonths: [10, 11], offMonths: [0], onPct: 30, offPct: 10 });
+    expect(laser.growthMode).toBe("ramp");
+    expect(laser.deployments).toEqual([{ unitId: "u-clinic", openMonth: 0, scalePct: 100 }, { unitId: "u-shop", openMonth: 12, scalePct: 50 }]);
     expect(member.type).toBe("recurring_mrr");
     expect(member.directCosts[0].rule.startValue).toBeCloseTo(0.03, 12);
     const laserLine = calc.schedules.revenue.byDriver[0];
+    expect(laserLine.units[0]).toBeCloseTo(200 * 0.4, 9); // opens at 40% of mature
     expect(laserLine.directCosts[0].cost[0]).toBeCloseTo(80 * (45 / 60) * 30, 6);
     expect(laserLine.directCosts[1].cost[0]).toBe(600);
+    expect(laserLine.directCosts[1].cost[12]).toBe(1200); // maintenance in both units once the shop opens
+    expect(laserLine.byUnit[1].units[12]).toBeCloseTo(200 * 0.4 * 0.5, 9);
   });
 
   it("builds payroll with a hiring step and assets with their method", () => {

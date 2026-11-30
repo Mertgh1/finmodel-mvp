@@ -29,7 +29,7 @@ export interface CostSchedule {
 export function costRevenueBase(d: ResolvedCost, revenue: RevenueSchedule, months: number): MonthlySeries {
   return d.revenueScope === "company"
     ? revenue.total
-    : sumAll(revenue.byDriver.filter((l) => l.unitId === d.unitId).map((l) => l.revenue), months);
+    : sumAll(revenue.byDriver.flatMap((l) => l.byUnit.filter((u) => u.unitId === d.unitId).map((u) => u.revenue)), months);
 }
 
 export function driverCost(d: ResolvedCost, revenue: RevenueSchedule, months: number): MonthlySeries {

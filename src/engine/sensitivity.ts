@@ -51,9 +51,11 @@ function tweaks(state: ModelState): Tweak[] {
     const direct = d.type === "monthly_direct";
     out.push({
       key: `vol-${d.id}`, label: `${d.name}: ${direct ? "revenue level" : "volume"}`, step: "±10%",
-      apply: (s, k) => mapRevenue(s, d.id, (x) => (direct
-        ? { ...x, amount: scaleRule(x.amount, 1 + k * LEVEL) }
-        : { ...x, volume: scaleRule(x.volume, 1 + k * LEVEL) })),
+      apply: (s, k) => mapRevenue(s, d.id, (x) => (x.growthMode === "ramp"
+        ? { ...x, ramp: { ...x.ramp, matureValue: x.ramp.matureValue * (1 + k * LEVEL) } }
+        : direct
+          ? { ...x, amount: scaleRule(x.amount, 1 + k * LEVEL) }
+          : { ...x, volume: scaleRule(x.volume, 1 + k * LEVEL) })),
     });
     if (!direct) {
       out.push({
@@ -62,7 +64,12 @@ function tweaks(state: ModelState): Tweak[] {
       });
     }
     const growthRule = direct ? d.amount : d.volume;
-    if (growthRule.phases.some((p) => p.growthPct !== 0)) {
+    if (d.growthMode === "ramp" && d.ramp.matureGrowthPct !== 0) {
+      out.push({
+        key: `growth-${d.id}`, label: `${d.name}: growth once mature`, step: "±20% of the rate",
+        apply: (s, k) => mapRevenue(s, d.id, (x) => ({ ...x, ramp: { ...x.ramp, matureGrowthPct: x.ramp.matureGrowthPct * (1 + k * GROWTH) } })),
+      });
+    } else if (d.growthMode === "rule" && growthRule.phases.some((p) => p.growthPct !== 0)) {
       out.push({
         key: `growth-${d.id}`, label: `${d.name}: growth rate`, step: "±20% of the rate",
         apply: (s, k) => mapRevenue(s, d.id, (x) => (direct

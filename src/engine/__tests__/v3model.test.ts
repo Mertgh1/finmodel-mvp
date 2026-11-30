@@ -138,7 +138,8 @@ describe("migration from saved v2 models", () => {
       scenarios: DEFAULT_MODEL_STATE.scenarios,
     };
     const m = migrateModel(v2)!;
-    expect(m.version).toBe(3);
+    expect(m.version).toBe(4);
+    expect(m.revenueDrivers[0]).toMatchObject({ growthMode: "rule", deployments: [{ unitId: "bu-main", openMonth: 0, scalePct: 100 }] });
     expect(m.revenueDrivers[0].directCosts).toEqual([expect.objectContaining({ name: "Materials", kind: "per_unit" })]);
     expect(m.costDrivers.map((c) => c.name)).toEqual(["Rent"]);
     expect(m.assets[0]).toMatchObject({ name: "Oven", cost: 9_000, method: "straight_line" });

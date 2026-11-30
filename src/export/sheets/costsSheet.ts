@@ -69,7 +69,7 @@ export function costsSheet(ctx: ExportContext): SheetPlan {
     const rate = (m: number) => ref(driverKey(ruleId.cost(c)), m);
     const base = (m: number) => c.revenueScope === "company"
       ? ref(revenueKey.totalRevenue, m)
-      : sumExpr(ctx.revenue.filter((d) => d.unitId === c.unitId).map((d) => ref(revenueKey.revenue(d.id), m)));
+      : sumExpr(ctx.revenue.flatMap((d) => d.deployments.filter((x) => x.unitId === c.unitId).map((x) => ref(revenueKey.depRevenue(d.id, x.unitId), m))));
     const how = c.type === "fixed_monthly" ? "fixed" : `% of ${c.revenueScope === "company" ? "company" : "unit"} revenue`;
     rows.push(flow(K.cost(c.id), `${c.name} · ${unitName(ctx, c.unitId)} · ${CATEGORY_LABELS[c.category]} (${how})`, values,
       (m) => formula(c.type === "fixed_monthly" ? rate(m) : `${rate(m)}*${base(m)}`, values[m])));

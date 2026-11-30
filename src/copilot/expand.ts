@@ -1,5 +1,5 @@
 import { zeroRule } from "@/engine/rules";
-import { newId } from "@/store/factories";
+import { defaultRamp, newId } from "@/store/factories";
 import type { BusinessUnit, Rule } from "@/types/model";
 import { CopilotProposalSchema, type AiProposal, type CopilotProposal, type StateSummary } from "./schemas";
 
@@ -63,7 +63,12 @@ export function aiProposalToDomain(ai: AiProposal, model: StateSummary): Copilot
     const direct = d.type === "monthly_direct";
     return {
       id: resolveId(d.targetId, model.revenueDrivers, "rev"),
-      name: d.name, enabled: true, unitId: unitId(d.unitName), offering: d.offering, type: d.type,
+      name: d.name, enabled: true, offering: d.offering, type: d.type,
+      // The AI describes a custom curve: keep it as a rule, sold in its unit from Month 1.
+      deployments: [{ unitId: unitId(d.unitName), openMonth: 0, scalePct: 100 }],
+      growthMode: "rule" as const,
+      ramp: defaultRamp(d.offering, d.type),
+      season: null,
       price: direct ? zeroRule() : curveToRule(d.pricePerUnit),
       volume: direct ? zeroRule() : curveToRule(d.volume),
       amount: direct ? curveToRule(d.monthlyAmount) : zeroRule(),

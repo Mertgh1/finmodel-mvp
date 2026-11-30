@@ -24,7 +24,7 @@ export function RevenuePage() {
   const [unit, setUnit] = useState("all");
   const [open, setOpen] = useState(false);
   const economics = useMemo(() => new Map(buildDashboard(calc).drivers.map((d) => [d.id, d])), [calc]);
-  const drivers = state.revenueDrivers.filter((d) => unit === "all" || d.unitId === unit);
+  const drivers = state.revenueDrivers.filter((d) => unit === "all" || d.deployments.some((x) => x.unitId === unit));
   const add = (offering: "product" | "service", type: (typeof RevenueDriverTypeSchema.options)[number]) => {
     addItem("revenueDrivers", newRevenueDriver(offering, type, unit === "all" ? defaultUnitId(state) : unit));
     setOpen(false);
@@ -51,7 +51,7 @@ export function RevenuePage() {
       <KpiStrip />
       <CopilotBar />
       <UnitFilter value={unit} onChange={setUnit} />
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4">
         {drivers.map((d) => <RevenueCard key={d.id} driver={d} economics={economics.get(d.id)} />)}
       </div>
       {drivers.length === 0 && <p className="text-sm text-muted-foreground">{t("No revenue drivers in this unit yet.")}</p>}

@@ -52,6 +52,18 @@ function stressScenario(): ModelState {
   };
   const dev = s.payroll.find((p) => p.id === "pay-dev")!;
   dev.headcount = setOverride(dev.headcount, 5, 3);
+  // Multi-unit drivers: a second store opens later at 80%, every ramp curve, and rule-mode splits.
+  s.businessUnits.splice(2, 0, { id: "bu-store2", name: "Second store", central: false });
+  const styling = s.revenueDrivers.find((d) => d.id === "rev-styling")!;
+  styling.deployments.push({ unitId: "bu-store2", openMonth: 17, scalePct: 80 });
+  styling.directCosts.push({ id: "dc-styling-maint", name: "Chair upkeep", kind: "fixed_monthly", rule: flatRule(400), minutesPerUnit: 0 });
+  const store = s.revenueDrivers.find((d) => d.id === "rev-store")!;
+  Object.assign(store, { growthMode: "ramp", ramp: { matureValue: 90_000, startPct: 35, monthsToMature: 9, shape: "s_curve", matureGrowthPct: 4 },
+    season: { onMonths: [10, 11], offMonths: [6], onPct: 30, offPct: 15 } });
+  store.deployments.push({ unitId: "bu-store2", openMonth: 17, scalePct: 60 });
+  const club = s.revenueDrivers.find((d) => d.id === "rev-membership")!;
+  Object.assign(club, { growthMode: "ramp", ramp: { matureValue: 400, startPct: 0, monthsToMature: 20, shape: "linear", matureGrowthPct: 10 } });
+  online.deployments.push({ unitId: "bu-store", openMonth: 3, scalePct: 15 });
   return s;
 }
 
@@ -132,6 +144,9 @@ describe.skipIf(!hasSoffice)("Excel formulas recalculate to engine values (Libre
     const fit = edited.assets.find((a) => a.id === "asset-fitout")!;
     Object.assign(fit, { method: "declining_balance", decliningRatePct: 25, salvageValue: 10_000 });
     edited.payroll.find((p) => p.id === "pay-ceo")!.monthlySalary = 11_000;
+    const sty = edited.revenueDrivers.find((d) => d.id === "rev-styling")!;
+    sty.ramp = { ...sty.ramp, monthsToMature: 6, shape: "s_curve" };
+    sty.deployments[0].openMonth = 6;
     const rent = edited.costDrivers.find((c) => c.id === "cost-store-rent")!;
     rent.rule = setOverride(rent.rule, 3, 25_000);
 
@@ -144,6 +159,9 @@ describe.skipIf(!hasSoffice)("Excel formulas recalculate to engine values (Libre
     inputCell(inputs, fit.name, "DB rate / yr").value = 0.25;
     inputCell(inputs, fit.name, "Salvage value").value = 10_000;
     inputCell(inputs, base.payroll.find((p) => p.id === "pay-ceo")!.title, "Salary / month").value = 11_000;
+    inputCell(inputs, "Styling sessions", "Months to mature").value = 6;
+    inputCell(inputs, "Styling sessions", "Curve").value = "S-curve";
+    inputCell(inputs, "Styling sessions — Flagship store", "Opens M#").value = 7;
     const ov = wb.getWorksheet("Overrides")!;
     ov.getRow(findRow(ov, rent.name)).getCell(3 + 3).value = 25_000;
 

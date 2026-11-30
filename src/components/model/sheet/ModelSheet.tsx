@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useCurrencySymbol } from "@/components/studio/useCurrencySymbol";
-import { formatCurrency, formatMonthLabel } from "@/lib/format";
+import { formatCurrency, formatMonthLabel, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useModelStore } from "@/store/useModelStore";
 import { SheetCell } from "./SheetCell";
@@ -81,7 +81,7 @@ export function ModelSheet() {
               {row.values.map((v, m) => (
                 <td key={m} className={cn("border-b border-border/60 px-2 py-1 text-end text-xs whitespace-nowrap tabular-nums",
                   row.strong && "font-semibold", v < 0 && "text-red-600")}>
-                  {formatCurrency(v, currency)}
+                  {row.count ? formatNumber(v) : formatCurrency(v, currency)}
                 </td>
               ))}
             </tr>

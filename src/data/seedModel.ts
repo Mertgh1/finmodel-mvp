@@ -1,5 +1,5 @@
 import { flatRule, growthRule, zeroRule } from "@/engine/rules";
-import { MODEL_VERSION, ModelStateSchema, type DirectCost, type ModelState, type Rule } from "@/types/model";
+import { MODEL_VERSION, ModelStateSchema, type DirectCost, type ModelState, type Ramp, type Rule } from "@/types/model";
 
 /*
  * Sample model: a lifestyle brand with an online shop and a flagship store (two business
@@ -11,6 +11,14 @@ const STORE_OPEN = 3; // Month 4
 
 const cost = (id: string, name: string, kind: DirectCost["kind"], rule: Rule, minutesPerUnit = 0): DirectCost =>
   ({ id, name, kind, rule, minutesPerUnit });
+
+/** A driver following its own custom rule, sold in one unit from Month 1. */
+const ruleIn = (unitId: string, matureValue: number) => ({
+  deployments: [{ unitId, openMonth: 0, scalePct: 100 }],
+  growthMode: "rule" as const,
+  ramp: { matureValue, startPct: 100, monthsToMature: 0, shape: "fast_then_slow", matureGrowthPct: 0 } satisfies Ramp,
+  season: null,
+});
 
 /** Flagship store: opens at $54k/month, +7%/month in its first year, then +0.5%/month, seasonal. */
 const storeSales: Rule = {
@@ -45,7 +53,7 @@ const seed: ModelState = {
   ],
   revenueDrivers: [
     {
-      id: "rev-online", name: "Online product sales", enabled: true, unitId: "bu-online", offering: "product", type: "unit_price_volume",
+      id: "rev-online", name: "Online product sales", enabled: true, ...ruleIn("bu-online", 900), offering: "product", type: "unit_price_volume",
       price: growthRule(65, 5, "annual_step"), volume: growthRule(900, 5, "monthly"), amount: zeroRule(),
       directCosts: [
         cost("dc-online-product", "Product cost", "per_unit", growthRule(24, 3, "annual_step")),
@@ -54,7 +62,7 @@ const seed: ModelState = {
       ],
     },
     {
-      id: "rev-store", name: "Store product sales", enabled: true, unitId: "bu-store", offering: "product", type: "monthly_direct",
+      id: "rev-store", name: "Store product sales", enabled: true, ...ruleIn("bu-store", 54_000), offering: "product", type: "monthly_direct",
       price: zeroRule(), volume: zeroRule(), amount: storeSales,
       directCosts: [
         cost("dc-store-goods", "Cost of goods", "percent_of_revenue", flatRule(0.42, STORE_OPEN)),
@@ -62,7 +70,12 @@ const seed: ModelState = {
       ],
     },
     {
-      id: "rev-styling", name: "Styling sessions", enabled: true, unitId: "bu-store", offering: "service", type: "unit_price_volume",
+      // Ramp-up: opens with the store at 30% of a mature 260 sessions/month, mature after 12 months.
+      id: "rev-styling", name: "Styling sessions", enabled: true, offering: "service", type: "unit_price_volume",
+      deployments: [{ unitId: "bu-store", openMonth: STORE_OPEN, scalePct: 100 }],
+      growthMode: "ramp",
+      ramp: { matureValue: 260, startPct: 30, monthsToMature: 12, shape: "fast_then_slow", matureGrowthPct: 5 },
+      season: { onMonths: [10, 11], offMonths: [0, 1], onPct: 25, offPct: 20 },
       price: growthRule(90, 5, "annual_step", STORE_OPEN), volume: growthRule(120, 4, "monthly", STORE_OPEN), amount: zeroRule(),
       directCosts: [
         cost("dc-styling-time", "Stylist time", "labor", growthRule(32, 4, "annual_step", STORE_OPEN), 60),
@@ -71,7 +84,7 @@ const seed: ModelState = {
       ],
     },
     {
-      id: "rev-membership", name: "Members club", enabled: false, unitId: "bu-online", offering: "service", type: "recurring_mrr",
+      id: "rev-membership", name: "Members club", enabled: false, ...ruleIn("bu-online", 150), offering: "service", type: "recurring_mrr",
       price: flatRule(12, 6), volume: growthRule(150, 8, "monthly", 6), amount: zeroRule(), directCosts: [],
     },
   ],

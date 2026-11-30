@@ -17,7 +17,11 @@ export function UnitsStep() {
   const remove = (id: string) => set((a) => {
     const fallback = a.units.find((u) => u.id !== id)?.id ?? CENTRAL_UNIT.id;
     const move = <T extends { unitId: string }>(list: T[]) => list.map((x) => (x.unitId === id ? { ...x, unitId: fallback } : x));
-    return { ...a, units: a.units.filter((u) => u.id !== id), streams: move(a.streams), costs: move(a.costs), roles: move(a.roles), assets: move(a.assets) };
+    const streams = a.streams.map((st) => {
+      const rest = st.openings.filter((o) => o.unitId !== id);
+      return rest.length ? { ...st, openings: rest } : { ...st, openings: st.openings.map((o) => ({ ...o, unitId: fallback })) };
+    });
+    return { ...a, units: a.units.filter((u) => u.id !== id), streams, costs: move(a.costs), roles: move(a.roles), assets: move(a.assets) };
   });
   return (
     <QuestionCard title={t("Which business units or cost centers do you run?")}>

@@ -59,7 +59,7 @@ describe("useModelStore", () => {
     store().removeItem("businessUnits", "bu-store");
     const s = store().state;
     expect(s.businessUnits.map((u) => u.id)).toEqual(["bu-online", "bu-hq"]);
-    expect(s.revenueDrivers.find((d) => d.id === "rev-store")!.unitId).toBe("bu-hq");
+    expect(s.revenueDrivers.find((d) => d.id === "rev-store")!.deployments.map((x) => x.unitId)).toEqual(["bu-hq"]);
     expect(s.assets.find((a) => a.id === "asset-fitout")!.unitId).toBe("bu-hq");
     store().removeItem("businessUnits", "bu-hq");
     expect(store().state.businessUnits.some((u) => u.id === "bu-hq")).toBe(true);

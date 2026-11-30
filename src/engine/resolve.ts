@@ -1,4 +1,5 @@
 import { horizonMonths, type ModelState, type ResolvedModel, type Rule } from "@/types/model";
+import { rampQuantity } from "./ramp";
 import { evaluateRule, ruleContext } from "./rules";
 import { fromFn, zeros } from "./series";
 
@@ -17,11 +18,22 @@ export function resolveModel(state: ModelState): ResolvedModel {
     businessUnits: state.businessUnits,
     revenueDrivers: state.revenueDrivers.map((d) => {
       const direct = d.type === "monthly_direct";
+      const reference = d.growthMode === "ramp"
+        ? rampQuantity(d.ramp, d.season, 0, 100, months, ctx.firstCalendarMonth)
+        : ev(direct ? d.amount : d.volume);
       return {
-        id: d.id, name: d.name, enabled: d.enabled, unitId: d.unitId, offering: d.offering, type: d.type,
+        id: d.id, name: d.name, enabled: d.enabled, offering: d.offering, type: d.type, growthMode: d.growthMode,
         pricePerUnit: direct ? zeros(months) : ev(d.price),
-        volume: direct ? zeros(months) : ev(d.volume),
-        monthlyAmount: direct ? ev(d.amount) : zeros(months),
+        volume: direct ? zeros(months) : reference,
+        monthlyAmount: direct ? reference : zeros(months),
+        // Each unit: rule mode = the rule × size from its opening month; ramp mode = its own ramp from opening.
+        deployments: d.deployments.map((x) => ({
+          unitId: x.unitId, openMonth: x.openMonth, scalePct: x.scalePct,
+          open: fromFn(months, (m) => (m >= x.openMonth ? 1 : 0)),
+          quantity: d.growthMode === "ramp"
+            ? rampQuantity(d.ramp, d.season, x.openMonth, x.scalePct, months, ctx.firstCalendarMonth)
+            : reference.map((v, m) => (m < x.openMonth ? 0 : x.scalePct === 100 ? v : (v * x.scalePct) / 100)),
+        })),
         directCosts: d.directCosts.map((c) => ({
           id: c.id, name: c.name, kind: c.kind, monthlyInputs: ev(c.rule), minutesPerUnit: c.minutesPerUnit,
         })),

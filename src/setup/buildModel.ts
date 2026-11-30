@@ -2,39 +2,41 @@ import { DEFAULT_MODEL_STATE } from "@/data/seedModel";
 import { flatRule, growthRule, zeroRule } from "@/engine/rules";
 import { MODEL_VERSION, ModelStateSchema, type ModelState, type RevenueDriver, type Rule } from "@/types/model";
 import { CENTRAL_UNIT, type DirectCostAnswer, type RoleAnswer, type SetupAnswers, type StreamAnswer } from "./answers";
-import { SEASON_PRESETS } from "./defaults";
 
 /**
  * Guided-setup answers → a complete rule-based model. Pure: no I/O, no randomness.
  * Every answer becomes a visible, editable rule, so nothing the user sees is a black box.
  */
 
-const withSeason = (rule: Rule, s: StreamAnswer): Rule => ({ ...rule, seasonality: SEASON_PRESETS[s.season].values });
 
 function directCost(c: DirectCostAnswer, s: StreamAnswer) {
   const value = c.kind === "percent_of_revenue" ? c.value / 100 : c.value;
   return {
     id: c.id, name: c.name.trim(), kind: c.kind,
-    rule: growthRule(value, c.raisePct, "annual_step", s.startMonth),
+    rule: growthRule(value, c.raisePct, "annual_step", firstOpening(s)),
     minutesPerUnit: c.kind === "labor" ? c.minutes : 0,
   };
 }
 
+/** Earliest opening month across the units selling a stream (prices and cost rates start then). */
+const firstOpening = (s: StreamAnswer) => Math.min(...s.openings.map((o) => o.openMonth));
+
 function streamToDriver(s: StreamAnswer): RevenueDriver {
   // Monthly-amount drivers have no units: unit-based costs cannot apply to them.
   const costs = s.directCosts.filter((c) => s.kind !== "monthly" || c.kind === "percent_of_revenue" || c.kind === "fixed_monthly");
-  const base = { id: s.id, name: s.name.trim(), enabled: true, unitId: s.unitId, offering: s.offering, directCosts: costs.map((c) => directCost(c, s)) };
-  const volume = withSeason(growthRule(s.startVolume, s.growthPct, s.growthBasis, s.startMonth), s);
-  const price = growthRule(s.price, s.priceRaisePct, "annual_step", s.startMonth);
-  switch (s.kind) {
-    case "units":
-      return { ...base, type: "unit_price_volume", price, volume, amount: zeroRule() };
-    case "subscription":
-      return { ...base, type: "recurring_mrr", price, volume, amount: zeroRule() };
-    case "monthly":
-      return { ...base, type: "monthly_direct", price: zeroRule(), volume: zeroRule(),
-        amount: withSeason(growthRule(s.startAmount, s.growthPct, s.growthBasis, s.startMonth), s) };
-  }
+  const type = s.kind === "units" ? "unit_price_volume" : s.kind === "subscription" ? "recurring_mrr" : "monthly_direct";
+  const start = firstOpening(s);
+  return {
+    id: s.id, name: s.name.trim(), enabled: true, offering: s.offering, type,
+    deployments: s.openings.map((o) => ({ unitId: o.unitId, openMonth: o.openMonth, scalePct: o.scalePct })),
+    growthMode: "ramp",
+    ramp: { matureValue: s.mature, startPct: s.startPct, monthsToMature: s.monthsToMature, shape: s.shape, matureGrowthPct: s.matureGrowthPct },
+    season: s.season,
+    price: type === "monthly_direct" ? zeroRule() : growthRule(s.price, s.priceRaisePct, "annual_step", start),
+    volume: zeroRule(),
+    amount: zeroRule(),
+    directCosts: costs.map((c) => directCost(c, s)),
+  };
 }
 
 function headcount(r: RoleAnswer): Rule {

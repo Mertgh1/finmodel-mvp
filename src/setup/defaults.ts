@@ -1,7 +1,8 @@
+import { RAMP_PRESETS } from "@/engine/ramp";
 import type { DirectCostKind, Offering } from "@/types/model";
 import {
   CENTRAL_UNIT, type AssetAnswer, type CostAnswer, type DirectCostAnswer, type LoanAnswer, type RoleAnswer,
-  type SeasonPreset, type SetupAnswers, type StreamAnswer,
+  type SetupAnswers, type StreamAnswer,
 } from "./answers";
 
 /** Starting answers and presets for the guided setup. */
@@ -32,11 +33,18 @@ export const directCostsFor = (offering: Offering): DirectCostAnswer[] => offeri
     { ...newDirectCostAnswer("per_unit"), name: "Consumables", value: 4 },
   ];
 
-export const newStreamAnswer = (unitId: string, offering: Offering = "product"): StreamAnswer => ({
-  id: answerId("rev"), name: "", unitId, offering, kind: "units", startMonth: 0,
-  startVolume: offering === "product" ? 200 : 120, price: offering === "product" ? 50 : 80, startAmount: 10_000,
-  growthPct: 4, growthBasis: "monthly", priceRaisePct: 3, season: "none", directCosts: directCostsFor(offering),
-});
+export const newStreamAnswer = (unitId: string, offering: Offering = "product"): StreamAnswer => {
+  const preset = RAMP_PRESETS.find((p) => p.id === (offering === "service" ? "clinic" : "retail"))!.ramp;
+  return {
+    id: answerId("rev"), name: "", offering, kind: "units", openings: [{ unitId, openMonth: 0, scalePct: 100 }],
+    mature: offering === "product" ? 400 : 200, ...preset, season: null,
+    price: offering === "product" ? 50 : 80, priceRaisePct: 3, directCosts: directCostsFor(offering),
+  };
+};
+
+/** Sensible mature level when the charging model changes. */
+export const matureFor = (kind: StreamAnswer["kind"], offering: Offering) =>
+  kind === "monthly" ? 20_000 : kind === "subscription" ? 200 : offering === "product" ? 400 : 200;
 
 const cost = (name: string, unitId: string, category: CostAnswer["category"], amount: number, raisePct: number): CostAnswer => ({
   id: answerId("cost"), include: true, name, unitId, category, kind: "fixed", amount, startMonth: 0, raisePct,
@@ -81,11 +89,3 @@ export function emptyAnswers(now = new Date()): SetupAnswers {
     dsoDays: 30, dpoDays: 30, taxPct: 25, minCashBuffer: 20_000,
   };
 }
-
-/** Seasonality presets as multipliers by calendar month (Jan…Dec). */
-export const SEASON_PRESETS: Record<SeasonPreset, { label: string; values: number[] | null }> = {
-  none: { label: "No seasonality", values: null },
-  holiday_peak: { label: "Holiday peak (Nov–Dec)", values: [0.85, 0.85, 0.95, 0.95, 1, 1, 0.95, 0.95, 1, 1.05, 1.2, 1.35] },
-  summer_peak: { label: "Summer peak (Jun–Aug)", values: [0.8, 0.8, 0.9, 1, 1.1, 1.25, 1.3, 1.25, 1, 0.9, 0.85, 0.85] },
-  quiet_summer: { label: "Quiet summer (Jul–Aug)", values: [1.05, 1.05, 1.05, 1.05, 1, 0.95, 0.75, 0.75, 1.05, 1.1, 1.1, 1.05] },
-};

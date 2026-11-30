@@ -30,8 +30,8 @@ describe("aiProposalToDomain", () => {
   it("matches existing units by name and creates new ones", () => {
     expect(p.businessUnits.map((u) => u.name)).toEqual(["Wholesale"]);
     const wholesale = p.businessUnits[0].id;
-    expect(p.revenueDrivers[0].unitId).toBe(wholesale);
-    expect(p.revenueDrivers[1].unitId).toBe("bu-store"); // "Flagship store" already exists
+    expect(p.revenueDrivers[0].deployments[0].unitId).toBe(wholesale);
+    expect(p.revenueDrivers[1].deployments[0].unitId).toBe("bu-store"); // "Flagship store" already exists
     expect(p.payroll[0].unitId).toBe(wholesale);
     expect(p.assets[0].unitId).toBe(wholesale);
   });

@@ -5,11 +5,12 @@ export * from "./rules";
 export * from "./resolved";
 
 /**
- * Model inputs (schema v3). Revenue drivers carry their own direct costs; costs, payroll and
- * assets belong to business units (cost centers); everything that changes over time is a rule.
+ * Model inputs (schema v4). Revenue drivers carry their own direct costs and can be sold in
+ * several business units, each opening in its own month and ramping up to maturity; costs,
+ * payroll and assets belong to business units (cost centers); values over time are rules.
  */
 
-export const MODEL_VERSION = 3;
+export const MODEL_VERSION = 4;
 export const HORIZON_YEARS = [3, 4, 5] as const;
 export type HorizonYears = (typeof HORIZON_YEARS)[number];
 const Id = z.string().min(1);
@@ -66,11 +67,53 @@ export const DirectCostSchema = z.object({
 });
 export type DirectCost = z.infer<typeof DirectCostSchema>;
 
+/** Where a driver is sold: a business unit, the month it opens there, and its size vs 100%. */
+export const DeploymentSchema = z.object({
+  unitId: Id,
+  openMonth: MonthIndex,
+  /** Size relative to the driver's reference volume (100 = the same, 80 = 80%). */
+  scalePct: z.number().min(0).max(1000),
+});
+export type Deployment = z.infer<typeof DeploymentSchema>;
+
+export const RampShapeSchema = z.enum(["fast_then_slow", "s_curve", "linear"]);
+export type RampShape = z.infer<typeof RampShapeSchema>;
+
+/**
+ * Fresh start → maturity: a new opening sells startPct% of the mature level, reaches 100% after
+ * monthsToMature months along the chosen curve, then grows matureGrowthPct per year.
+ */
+export const RampSchema = z.object({
+  /** Mature monthly level per unit at 100% size: units, sessions, customers or revenue. */
+  matureValue: z.number().min(0),
+  startPct: z.number().min(0).max(100),
+  monthsToMature: z.number().int().min(0).max(60),
+  shape: RampShapeSchema,
+  /** Growth per year once mature (5 = +5%/yr, smoothed monthly). */
+  matureGrowthPct: z.number().min(-100).max(1000),
+});
+export type Ramp = z.infer<typeof RampSchema>;
+
+/** On-season months sell onPct% more, off-season months offPct% less (months 0 = Jan … 11 = Dec). */
+export const SeasonSchema = z.object({
+  onMonths: z.array(z.number().int().min(0).max(11)),
+  offMonths: z.array(z.number().int().min(0).max(11)),
+  onPct: z.number().min(0).max(500),
+  offPct: z.number().min(0).max(100),
+});
+export type Season = z.infer<typeof SeasonSchema>;
+
 export const RevenueDriverSchema = z.object({
   id: Id,
   name: Name,
   enabled: z.boolean(),
-  unitId: Id,
+  /** Units that sell this driver (first = the reference unit). */
+  deployments: z.array(DeploymentSchema).min(1),
+  /** ramp: openings ramp to a mature level · rule: the custom volume/amount rule (calendar months). */
+  growthMode: z.enum(["ramp", "rule"]),
+  ramp: RampSchema,
+  /** Ramp mode seasonality (rule mode uses the rule's own seasonality). */
+  season: SeasonSchema.nullable(),
   offering: OfferingSchema,
   type: RevenueDriverTypeSchema,
   /** unit_price_volume: price per unit/session · recurring_mrr: fee per customer per month. */
@@ -80,7 +123,8 @@ export const RevenueDriverSchema = z.object({
   /** monthly_direct: revenue per month. */
   amount: RuleSchema,
   directCosts: z.array(DirectCostSchema),
-});
+}).refine((d) => new Set(d.deployments.map((x) => x.unitId)).size === d.deployments.length,
+  { message: "A driver can be sold only once in each business unit", path: ["deployments"] });
 export type RevenueDriver = z.infer<typeof RevenueDriverSchema>;
 
 /* --------------------------- Costs, payroll, assets --------------------------- */
