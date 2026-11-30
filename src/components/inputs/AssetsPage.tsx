@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { MonthSelect } from "@/components/fields/MonthSelect";
 import { NumericField } from "@/components/fields/NumericField";
 import { TextField } from "@/components/fields/TextField";
+import { ImportButton } from "@/components/import/ImportButton";
 import { PageShell, Surface } from "@/components/shell/PageShell";
 import { AddButton, Field, ItemCard } from "@/components/studio/ItemCard";
 import { METHOD_LABELS } from "@/components/studio/labels";
@@ -85,7 +86,7 @@ export function AssetsPage() {
   const addItem = useModelStore((s) => s.addItem);
   const cur = state.config.currency;
   return (
-    <PageShell intro={t("Your asset register: everything you buy to use for more than a year. Give each asset its cost, purchase month, life and depreciation rule; purchases flow to the cash flow, depreciation to the income statement and book value to the balance sheet.")}>
+    <PageShell actions={<ImportButton focus="assets" />} intro={t("Your asset register: everything you buy to use for more than a year. Give each asset its cost, purchase month, life and depreciation rule; purchases flow to the cash flow, depreciation to the income statement and book value to the balance sheet.")}>
       <Surface title={t("Register totals")}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Total label={t("Assets")} value={String(state.assets.length)} />

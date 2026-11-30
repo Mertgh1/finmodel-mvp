@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useMemo } from "react";
 import { NumericField } from "@/components/fields/NumericField";
+import { ImportButton } from "@/components/import/ImportButton";
 import { PageShell, Surface } from "@/components/shell/PageShell";
 import { AddButton, Field, ItemCard } from "@/components/studio/ItemCard";
 import { RuleEditor } from "@/components/studio/rule/RuleEditor";
@@ -67,7 +68,7 @@ export function PayrollPage() {
   const cur = state.config.currency;
   return (
     <PageShell intro={t("Your team, role by role: salary, yearly raises (applied on each plan anniversary), employer costs, and a headcount rule for hiring plans. Each role belongs to a business unit and shows up under the cost category you choose.")}
-      actions={<MonthSelectHint />}>
+      actions={<><MonthSelectHint /><ImportButton focus="payroll" /></>}>
       <Surface title={t("Team at a glance")}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {heads.map((h, y) => (

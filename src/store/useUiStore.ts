@@ -34,9 +34,16 @@ export const PAGES = PAGE_GROUPS.flatMap((g) => g.pages as readonly { id: PageId
 interface UiStore {
   page: PageId;
   setPage: (page: PageId) => void;
+  /** Import dialog: closed (null) or open, optionally focused on one list. */
+  importFocus: string | null;
+  openImport: (focus?: string) => void;
+  closeImport: () => void;
 }
 
 export const useUiStore = create<UiStore>()((set) => ({
   page: "setup",
   setPage: (page) => set({ page }),
+  importFocus: null,
+  openImport: (focus = "all") => set({ importFocus: focus }),
+  closeImport: () => set({ importFocus: null }),
 }));

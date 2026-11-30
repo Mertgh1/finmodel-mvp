@@ -13,6 +13,7 @@ import { PAGES, useUiStore } from "@/store/useUiStore";
 import { useModelStore } from "@/store/useModelStore";
 import { ConfigPills } from "./ConfigPills";
 import { ExportButton } from "./ExportButton";
+import { DataMenu } from "@/components/import/DataMenu";
 import { FileMenu } from "./FileMenu";
 
 /** Toolbar: page title, model frame, balance status, undo and file actions. */
@@ -41,6 +42,7 @@ export function WorkspaceHeader() {
         <Button variant="ghost" size="sm" onClick={resetToDefault} title={t("Load the example model (undoable)")}>
           <RotateCcw /> {t("Example")}
         </Button>
+        <DataMenu />
         <FileMenu />
         <ExportButton />
       </div>

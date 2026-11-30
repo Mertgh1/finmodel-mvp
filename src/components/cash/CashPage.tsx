@@ -3,6 +3,7 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LineChart } from "@/components/charts/LineChart";
+import { ImportButton } from "@/components/import/ImportButton";
 import { PageShell, Surface } from "@/components/shell/PageShell";
 import { buildCashMonitor } from "@/engine/cashMonitor";
 import { formatCurrency, formatCurrencyCompact, formatMonthLabel, formatNumber } from "@/lib/format";
@@ -36,7 +37,7 @@ export function CashPage() {
   const buffer = state.config.minCashBuffer;
 
   return (
-    <PageShell wide intro={t("Track real cash against the plan. Record each month's actual receipts and payments (or just the bank balance); the forecast for the remaining months restarts from your latest real position.")}>
+    <PageShell wide actions={<ImportButton focus="actuals" />} intro={t("Track real cash against the plan. Record each month's actual receipts and payments (or just the bank balance); the forecast for the remaining months restarts from your latest real position.")}>
       {s.firstNegative !== null ? (
         <Alert tone="bad" text={t("Cash is forecast to run out in {m}. Add funding, slow hiring or cut costs before then.", { m: label(s.firstNegative) })} />
       ) : s.firstBelowBuffer !== null ? (

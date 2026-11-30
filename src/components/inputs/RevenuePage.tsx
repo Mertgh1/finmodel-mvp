@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CopilotBar } from "@/components/CopilotBar";
 import { KpiStrip } from "@/components/model/KpiStrip";
+import { ImportButton } from "@/components/import/ImportButton";
 import { PageShell } from "@/components/shell/PageShell";
 import { OFFERING_LABELS, REVENUE_TYPE_LABELS } from "@/components/studio/labels";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,8 @@ export function RevenuePage() {
   return (
     <PageShell
       intro={t("Design each way you earn money as a driver: a product or a service, priced per unit, per session, as a subscription or as a monthly amount, with its own direct costs. Dedicate each driver to a business unit.")}
-      actions={
+      actions={<>
+        <ImportButton focus="drivers" />
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild><Button><Plus /> {t("Add driver")}</Button></PopoverTrigger>
           <PopoverContent align="end" className="w-64 p-1.5">
@@ -47,7 +49,7 @@ export function RevenuePage() {
             ))}
           </PopoverContent>
         </Popover>
-      }>
+      </>}>
       <KpiStrip />
       <CopilotBar />
       <UnitFilter value={unit} onChange={setUnit} />

@@ -11,6 +11,7 @@ import { FinancingPage } from "@/components/inputs/FinancingPage";
 import { PayrollPage } from "@/components/inputs/PayrollPage";
 import { RevenuePage } from "@/components/inputs/RevenuePage";
 import { UnitsPage } from "@/components/inputs/UnitsPage";
+import { ImportDialog } from "@/components/import/ImportDialog";
 import { HistoryPage } from "@/components/model/HistoryPage";
 import { SheetPage, StatementsPage } from "@/components/model/StatementsPage";
 import { ScenariosPage } from "@/components/scenarios/ScenariosPage";
@@ -57,6 +58,7 @@ export function Workspace() {
         <main className="min-h-0 flex-1">
           <Page />
         </main>
+        <ImportDialog />
       </div>
     </div>
   );

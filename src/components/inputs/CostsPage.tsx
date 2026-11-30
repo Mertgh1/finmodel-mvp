@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useMemo } from "react";
 import { KpiStrip } from "@/components/model/KpiStrip";
+import { ImportButton } from "@/components/import/ImportButton";
 import { PageShell, Surface } from "@/components/shell/PageShell";
 import { AddButton, Field, ItemCard } from "@/components/studio/ItemCard";
 import { COST_INPUT, COST_TYPE_LABELS } from "@/components/studio/labels";
@@ -64,7 +65,7 @@ export function CostsPage() {
   const addItem = useModelStore((s) => s.addItem);
   const totals = useMemo(() => new Map(buildUnitPnl(calc).map((u) => [u.id, total(u.generalCosts)])), [calc]);
   return (
-    <PageShell intro={t("Overheads by cost center: rent, utilities, marketing, software… Each is fixed per month (with yearly raises if you like) or a percentage of its unit's or the company's revenue. Shared costs live in the central unit and can be allocated to units on the Financing & settings page.")}>
+    <PageShell actions={<ImportButton focus="costs" />} intro={t("Overheads by cost center: rent, utilities, marketing, software… Each is fixed per month (with yearly raises if you like) or a percentage of its unit's or the company's revenue. Shared costs live in the central unit and can be allocated to units on the Financing & settings page.")}>
       <KpiStrip />
       {state.businessUnits.map((u) => {
         const costs = state.costDrivers.filter((c) => c.unitId === u.id);

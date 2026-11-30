@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import type * as React from "react";
 import { MonthSelect } from "@/components/fields/MonthSelect";
 import { NumericField } from "@/components/fields/NumericField";
+import { ImportButton } from "@/components/import/ImportButton";
 import { PageShell, Surface } from "@/components/shell/PageShell";
 import { AddButton, Field, ItemCard } from "@/components/studio/ItemCard";
 import { useCurrencySymbol } from "@/components/studio/useCurrencySymbol";
@@ -57,7 +58,7 @@ export function FinancingPage() {
   const addItem = useModelStore((s) => s.addItem);
   const symbol = useCurrencySymbol();
   return (
-    <PageShell intro={t("How the business is funded and the settings that turn profit into cash: when customers pay, when you pay suppliers, tax, and the minimum cash you want to keep.")}>
+    <PageShell actions={<ImportButton focus="loans" />} intro={t("How the business is funded and the settings that turn profit into cash: when customers pay, when you pay suppliers, tax, and the minimum cash you want to keep.")}>
       <div className="grid gap-5 lg:grid-cols-2">
         <Surface title={t("Funding & cash")}>
           <Setting label={t("Opening cash")} hint={t("Owner's capital in the bank on day one.")}>
