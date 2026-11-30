@@ -30,7 +30,7 @@ export function writeCover(ws: ExcelJS.Worksheet, ctx: ExportContext, opts: { ca
   title.alignment = { vertical: "bottom" };
   const sub = ws.getCell("B2");
   sub.value = `${state.config.horizonYears}-year integrated financial model · ${opts.scenarioLabel}`;
-  sub.font = font({ size: 11, color: { argb: "FFC9D3E3" } });
+  sub.font = font({ size: 11, color: { argb: "FFF3BFCF" } });
 
   let r = 4;
   const heading = (label: string) => {

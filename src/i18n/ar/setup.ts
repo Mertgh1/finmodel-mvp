@@ -34,6 +34,7 @@ export const SETUP: Record<string, string> = {
   "Model settings": "إعدادات النموذج",
   "Which month does the plan start?": "في أي شهر تبدأ الخطة؟",
   "Plan start month": "شهر بداية الخطة",
+  "Month 1 of the model. Pick any month and year.": "الشهر الأول في النموذج. اختر أي شهر وسنة.",
   "How many years should the model cover?": "كم سنة يجب أن يغطي النموذج؟",
   "Every month of the horizon is modelled.": "يُنمذَج كل شهر خلال المدة.",
   "Which currency?": "أي عملة؟",

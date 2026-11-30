@@ -9,7 +9,7 @@ import { useT } from "@/i18n/locale";
 export function AuthShell({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
   const t = useT();
   return (
-    <div className="flex min-h-dvh flex-col bg-[radial-gradient(ellipse_at_top,#e8f1ff,transparent_60%)] dark:bg-none">
+    <div className="flex min-h-dvh flex-col bg-[radial-gradient(ellipse_at_top,#f6e6eb,transparent_60%)] dark:bg-none">
       <header className="flex items-center justify-between px-6 py-5">
         <Link href="/" aria-label="QimahLabs home"><Logo /></Link>
         <LanguageToggle />

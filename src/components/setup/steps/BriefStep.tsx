@@ -9,6 +9,7 @@ import { useSetupStore } from "@/store/useSetupStore";
 import { ModelConfigSchema } from "@/types/model";
 import { Question, QuestionCard } from "../Question";
 import { useT } from "@/i18n/locale";
+import { MonthYearPicker } from "@/components/fields/MonthYearPicker";
 
 const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "TRY", "AED", "SAR", "INR", "JPY", "CHF"];
 const HorizonSchema = ModelConfigSchema.shape.horizonYears;
@@ -35,15 +36,14 @@ export function BriefStep() {
 
       <QuestionCard title={t("Model settings")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Question q={t("Which month does the plan start?")}>
-            <input type="month" value={a.startDate} aria-label={t("Plan start month")}
-              onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && set((x) => ({ ...x, startDate: e.target.value }))}
-              className="h-8 w-full rounded-md border border-input bg-card px-2.5 text-sm shadow-xs" />
+          <Question q={t("Which month does the plan start?")} hint={t("Month 1 of the model. Pick any month and year.")}>
+            <MonthYearPicker aria-label={t("Plan start month")} value={a.startDate}
+              onChange={(startDate) => set((x) => ({ ...x, startDate }))} />
           </Question>
           <Question q={t("How many years should the model cover?")} hint={t("Every month of the horizon is modelled.")}>
             <NativeSelect aria-label={t("Horizon")} value={a.horizonYears}
               onChange={(e) => set((x) => ({ ...x, horizonYears: HorizonSchema.parse(Number(e.target.value)) }))}>
-              {HORIZON_YEARS.map((y) => <option key={y} value={y}>{y} years ({y * 12} months)</option>)}
+              {HORIZON_YEARS.map((y) => <option key={y} value={y}>{t("{y} years ({m} months)", { y, m: y * 12 })}</option>)}
             </NativeSelect>
           </Question>
           <Question q={t("Which currency?")}>

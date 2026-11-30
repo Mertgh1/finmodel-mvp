@@ -12,7 +12,7 @@ import { LandingNav } from "./LandingNav";
 
 function Shot({ src, alt, priority }: { src: string; alt: string; priority?: boolean }) {
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card shadow-[0_30px_80px_-30px_rgba(0,40,120,0.35)] ring-1 ring-black/5" dir="ltr">
+    <div className="overflow-hidden rounded-2xl border bg-card shadow-[0_30px_80px_-30px_rgba(78,16,38,0.35)] ring-1 ring-black/5" dir="ltr">
       <Image src={src} alt={alt} width={2880} height={1800} priority={priority} className="h-auto w-full" sizes="(min-width: 1152px) 1100px, 100vw" />
     </div>
   );
@@ -25,7 +25,7 @@ export function LandingPage() {
     <div className="min-h-dvh bg-background">
       <LandingNav />
       <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,#dbe9ff,transparent_65%)] dark:opacity-20" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,#f3dde4,transparent_65%)] dark:opacity-20" />
         <div className="relative mx-auto max-w-6xl px-5 pt-20 pb-12 text-center md:pt-28">
           <p className="mx-auto mb-5 inline-flex items-center gap-2 rounded-full border bg-card/80 px-3 py-1 text-xs text-muted-foreground">
             <span className="size-1.5 rounded-full bg-primary" /> {t("Financial modelling, made clear")}

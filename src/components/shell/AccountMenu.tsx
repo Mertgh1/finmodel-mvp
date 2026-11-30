@@ -1,6 +1,6 @@
 "use client";
 
-import { LogIn, LogOut, UserRound } from "lucide-react";
+import { LogIn, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { LanguageToggle } from "@/i18n/LanguageToggle";
 import { useT } from "@/i18n/locale";
@@ -12,6 +12,7 @@ export function AccountMenu() {
   const t = useT();
   const user = useAuth((s) => s.user);
   const signOut = useAuth((s) => s.signOut);
+  const isAdmin = useAuth((s) => s.isAdmin);
   const name = (user?.user_metadata?.full_name as string | undefined) || user?.email;
   return (
     <div className="hidden space-y-2 border-t px-3 py-3 md:block">
@@ -31,6 +32,11 @@ export function AccountMenu() {
           {isSupabaseConfigured ? t("Not signed in.") : t("Demo mode: your work is saved in this browser.")}{" "}
           <Link href="/login" className="inline-flex items-center gap-1 font-medium text-primary"><LogIn className="size-3" /> {t("Sign in")}</Link>
         </p>
+      )}
+      {isAdmin && (
+        <Link href="/admin" className="flex items-center justify-center gap-1.5 rounded-full border bg-card/80 py-1.5 text-xs font-medium hover:bg-muted">
+          <ShieldCheck className="size-3.5 text-primary" /> {t("Admin panel")}
+        </Link>
       )}
       <LanguageToggle className="w-full justify-center" />
     </div>

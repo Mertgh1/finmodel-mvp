@@ -3,7 +3,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 
 /**
- * Keeps the Supabase session fresh and guards the app: /app requires a signed-in user,
+ * Keeps the Supabase session fresh and guards the app: /app and /admin require a signed-in user
+ * (admin rights are then checked by the database),
  * and signed-in users skip the login and sign-up pages. Without Supabase settings the app
  * stays open (demo mode) so the site works before accounts are set up.
  */
@@ -32,11 +33,11 @@ export async function proxy(request: NextRequest) {
     response.cookies.getAll().forEach((c) => res.cookies.set(c));
     return res;
   };
-  if (!data.user && path.startsWith("/app")) return redirect("/login");
+  if (!data.user && (path.startsWith("/app") || path.startsWith("/admin"))) return redirect("/login");
   if (data.user && (path === "/login" || path === "/signup")) return redirect("/app");
   return response;
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/login", "/signup"],
+  matcher: ["/app/:path*", "/admin/:path*", "/login", "/signup"],
 };

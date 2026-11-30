@@ -4,6 +4,7 @@ import type * as React from "react";
 import { useModelStore } from "@/store/useModelStore";
 import { HORIZON_YEARS, ModelConfigSchema } from "@/types/model";
 import { useT } from "@/i18n/locale";
+import { MonthYearPicker } from "@/components/fields/MonthYearPicker";
 
 const HorizonSchema = ModelConfigSchema.shape.horizonYears;
 
@@ -36,13 +37,8 @@ export function ConfigPills() {
         </select>
       </Pill>
       <Pill label={t("Starts")}>
-        <input
-          type="month"
-          aria-label="Model start month"
-          value={config.startDate}
-          onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && updateConfig({ startDate: e.target.value })}
-          className="h-6 w-32 rounded-full bg-muted/60 px-2 text-xs font-medium outline-none"
-        />
+        <MonthYearPicker compact aria-label={t("Plan start month")} value={config.startDate}
+          onChange={(startDate) => updateConfig({ startDate })} />
       </Pill>
       <Pill label={t("Currency")}>
         <select
